@@ -1,5 +1,5 @@
-import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page";
 import defaultMdxComponents, { createRelativeLink } from "fumadocs-ui/mdx";
+import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/page";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -13,7 +13,15 @@ export default async function DocPage(props: PageProps<"/docs/[[...slug]]">) {
   const { body: MDX, toc } = await page.data.load();
 
   return (
-    <DocsPage toc={toc}>
+    <DocsPage
+      toc={toc}
+      editOnGithub={{
+        owner: "divineniiquaye",
+        repo: "parbe-web",
+        sha: "main",
+        path: `content/docs/${page.path}`,
+      }}
+    >
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <DocsBody>

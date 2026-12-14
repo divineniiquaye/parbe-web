@@ -1,14 +1,28 @@
 {
   "title": "Parbe docs",
   "pages": [
+    "---Introduction---",
     "index",
-    "getting-started",
     "plan-a-project",
     "architecture",
+    "---Setup---",
+    "getting-started",
     "configuration",
+    "---Apps---",
+    "apps-web",
+    "apps-admin",
+    "apps-api",
+    "---Packages---",
+    "packages-authentication",
+    "packages-tenancy",
+    "packages-database",
+    "packages-audit-log",
+    "packages-errors",
+    "packages-design-system",
+    "---Deployment---",
     "operations",
-    "contributing",
-    "---Extensions---",
-    "extensions"
+    "---Other---",
+    "extensions",
+    "contributing"
   ]
 }

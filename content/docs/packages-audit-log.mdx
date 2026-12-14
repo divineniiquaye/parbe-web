@@ -1,0 +1,27 @@
+---
+title: Audit log
+description: "What each write records, how sensitive values are redacted before storage, and when to add a key to the redaction list."
+---
+
+Every write in the template records one audit row, in the same transaction as the write itself. A write and its record
+succeed or fail together, so the log never shows a change that did not happen.
+
+## What a row holds
+
+- **action**: `<entity>.<verb>`, such as `invitation.create`.
+- **entity type and id**: the thing that changed.
+- **actor**: the user who made the change. It is null for system actions.
+- **changes**: an object with `before` and `after`.
+
+## Redaction
+
+`audit::write` redacts values under sensitive keys before anything is stored. The list is `SENSITIVE_KEYS` in
+`backend/crates/parbe/src/audit.rs`, and it matches both snake_case and camelCase names. A redacted value is replaced
+with `***`. A null stays null, so an unset value remains visible.
+
+Add a key to that list when a new feature stores a secret in a row that gets audited.
+
+## What is not recorded
+
+The template audits writes only. Reads, sign-ins and exports are not recorded yet. The
+[audit and compliance](/docs/extensions/audit-and-compliance/) extension describes what adding them would involve.
