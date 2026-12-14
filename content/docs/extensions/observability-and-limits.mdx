@@ -1,0 +1,51 @@
+---
+title: Observability and limits
+description: "What the Parbe template logs and limits today, what is missing for production operations, and how to add metrics, trace export, error tracking and rate limits without leaking secrets."
+---
+
+## What the template does today
+
+- **Request ids.** Every response carries `X-Request-Id`. A caller's UUID version 4 is kept, and any other value is replaced.
+  Error envelopes repeat the id in `error.details.requestId`, so a support ticket can name it.
+- **An access log.** One line per request records the id, the method, the route template, the status, the latency and the
+  organization. Headers, cookies, query strings and the raw path are never logged, so a token in a URL cannot reach the log.
+- **Tracing.** The API logs with the `tracing` crate, and `tower-http` adds an HTTP trace span. The log level comes from `RUST_LOG`.
+- **Timeouts.** A timeout layer ends requests that run too long.
+- **Panic handling.** A panic becomes a generic `500`, and the detail stays on the server.
+- **Health.** `/health` reports whether the database is reachable.
+- **Sign-in rate limits.** Better Auth rate limits its code and password endpoints, with counters stored in the database.
+
+## What is missing
+
+- **Metrics.** No request counters, latency histograms or queue depth.
+- **Exported traces.** Spans stay in the process logs. Nothing sends them to a tracing backend.
+- **Error tracking.** Nothing groups exceptions or alerts on a new error.
+- **API rate limits.** The Rust API has no per-caller or per-organization limit. Only sign-in endpoints are limited.
+- **Quotas.** No plan or usage limit exists to enforce.
+- **Alerts and dashboards.** Nothing pages a person when the error rate rises.
+
+## Options
+
+- **OpenTelemetry.** The `tracing` ecosystem bridges to OpenTelemetry, so spans and metrics can leave the process over OTLP to a
+  collector or to a vendor. Choose one exporter, and make its endpoint and headers environment variables.
+- **Error tracking.** A hosted error tracker groups exceptions and alerts on new ones. Check that it can scrub request bodies and headers before it sends anything.
+- **Rate limits.** Add middleware in the API that limits requests per organization and per token. Store the counters where every
+  instance can read them, which means the database or a shared cache, because serverless instances do not share memory.
+- **Quotas.** Store each organization's limits in the database, check them in the service layer, and return `422` with a named rule when a quota is reached.
+
+## Rules
+
+- **Keep the access log rule.** Never add headers, cookies, query strings, bodies or raw paths to a log line. Log route templates.
+- **Scrub before export.** Telemetry leaves your network, so a scrubbing step must remove tokens, codes and personal data before any exporter sends it.
+- **Sample, do not hide.** Sampling traces is fine. Dropping errors silently is not.
+- **Name the service level.** Decide the availability and latency targets before you alert on them, and alert on the targets, not on every spike.
+- **Retain logs deliberately.** Log retention is a privacy decision, so set it with the same care as data retention.
+- **Test the redaction.** A test sends a request with a token in the query and a cookie in the headers, then checks that neither appears in the log.
+
+## Checklist
+
+- [ ] An exporter sends spans and metrics to a named backend, with credentials in the environment.
+- [ ] Error tracking scrubs headers and bodies before it sends anything.
+- [ ] API rate limits and quotas are set per organization, with tests for the refusal.
+- [ ] A redaction test confirms that tokens and cookies never reach the log.
+- [ ] Alerts fire on the agreed service levels.

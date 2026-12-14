@@ -1,0 +1,54 @@
+---
+title: SMS
+description: "How to add SMS sign-in, verification and alerts to a Parbe project, the provider choices, and the rules for phone numbers, fraud and opt-out."
+---
+
+## What the template does today
+
+Nothing. The template signs people in with a password or an email one-time code. The `app.users` table has no
+phone column, and no code sends a text message. Phone verification, a second factor and alerts all start from zero.
+
+## Where to connect it
+
+- **Better Auth's phone number plugin** adds phone sign-in and verification. Import it from `better-auth/plugins`,
+  and give it `sendOTP` and `verifyOTP` options. Register it in `frontend/packages/auth/src/options.ts`, next to
+  the `emailOTP` plugin that already exists there.
+- **Put the sender in its own module** in the auth package, following the pattern of `one-time-code.ts`: one place
+  that sends, one place that logs nothing sensitive, and a development path that prints only when `APP_ENV` is exactly `development`.
+- **Mirror the verified number into the `app` schema only if the Rust API needs it.** Add a migration with a
+  constraint on the format. Keep the number out of audit rows, or store only a masked form.
+
+## Options
+
+| Option | Good for | Watch for |
+| --- | --- | --- |
+| Twilio Verify | Provider-managed codes, with generation, expiry, attempt limits and fraud checks | You hand code handling to the provider, and you pay per verification. |
+| An SMS API with your own codes | Custom flows, such as transactional alerts or a second factor with your own rules | You store the codes, limit attempts, expire them and handle every failure path. |
+
+For Twilio Verify, call `verificationChecks.create` to check a code. A check returns one of these statuses:
+`pending`, `approved`, `canceled`, `max_attempts_reached`, `deleted`, `failed` or `expired`. Mark a number verified
+only on `approved`. Treat every other status as a failed check.
+
+Prices and per-message rates differ by country and change often. Check the provider's current pricing for each
+country you serve.
+
+## Rules
+
+- **E.164 format.** Store numbers as a plus sign, a country code and digits, with no spaces. Validate with a
+  phone-number library, not only a pattern.
+- **Limit sends.** Limit sends per number and per IP address, and cap the sends each organization may trigger per day.
+- **Stop SMS pumping.** Attackers trigger many messages to expensive numbers to collect revenue from you. Restrict the
+  countries you send to, and alert when volume rises sharply.
+- **Verify before you trust.** A number belongs to an account only after a check returns `approved`.
+- **Mask numbers in logs.** A full number in a log is personal data. Log the country code and the last digits only.
+- **Consent and opt-out.** Marketing messages need recorded consent, and every marketing message needs a way to
+  opt out. Honour a `STOP` reply. Many countries set their own rules, such as the TCPA in the United States, so check them before you send.
+- **Audit the change.** Writing a verified number is a write, so it gets one audit row in the same transaction.
+
+## Checklist
+
+- [ ] The plugin's sender sends through one module, and no code or full number reaches a log.
+- [ ] A number is verified only when the check returns `approved`.
+- [ ] Sends are rate limited per number, per IP address and per organization.
+- [ ] Destination countries are restricted, and volume alerts are set.
+- [ ] Marketing messages record consent and honour opt-out.

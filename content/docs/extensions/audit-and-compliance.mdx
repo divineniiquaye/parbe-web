@@ -1,0 +1,81 @@
+---
+title: Audit and compliance
+description: "What the template's audit log records today, the gaps enterprise buyers ask about, how to close them, and why compliance is a program rather than a feature."
+---
+
+## What the template does today
+
+- **One row per write.** `audit::write` in `backend/crates/parbe/src/audit.rs` records every write in the same transaction
+  as the write. A row holds the action (`<entity>.<verb>`), the entity type and id, the actor, and `before` and `after` values.
+- **Secrets are redacted** before storage. The list is `SENSITIVE_KEYS` in the same file.
+- **Organization admins can read the log.** `GET /v1/audit` returns the rows for the caller's organization.
+- **Retention follows the organization.** `org_id` references `app.organizations` with `ON DELETE CASCADE`, so deleting an organization
+  deletes its audit rows too.
+
+## The gaps
+
+| Gap | Why it matters | Where it stands |
+| --- | --- | --- |
+| Reads are not audited | Many standards ask who viewed sensitive data, not only who changed it | Not recorded |
+| Sign-ins and sign-outs are not audited | Buyers ask for authentication events, including failures | Better Auth keeps session data, but no row reaches `app.audit_log` |
+| Refused attempts are not audited | A granted or changed role is a write, so it is recorded. A request the service refuses writes nothing. | Partly covered |
+| Immutability is a convention | The migration does not stop an `UPDATE` or a `DELETE`. Only the code's rule does. | Not enforced in the database |
+| Exports are not audited | Export events are a common review item | Not recorded |
+| No retention policy | Rows are kept until the organization is deleted, with no schedule | Not defined |
+| No streaming to a SIEM | Security teams often want the log in their own tooling | Not built |
+
+## Making the log append-only
+
+Add a migration that rejects changes to the table. A trigger is the usual way:
+
+```sql
+CREATE FUNCTION app.reject_audit_change() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION 'app.audit_log is append-only';
+END;
+$$;
+
+CREATE TRIGGER audit_log_append_only
+  BEFORE UPDATE OR DELETE ON app.audit_log
+  FOR EACH ROW EXECUTE FUNCTION app.reject_audit_change();
+```
+
+Read the consequences before you add it:
+
+- **Organization deletion conflicts with it.** The `ON DELETE CASCADE` on `org_id` deletes audit rows. The trigger blocks that
+  delete, so the organization cannot be removed. Decide first whether organizations are archived instead of deleted, or whether
+  the foreign key changes.
+- **Retention needs a plan.** A retention job that deletes old rows must run with a controlled role, or it must archive rows
+  before the trigger allows their removal. Partitioning by month makes retention a drop, and it fits an append-only table.
+- **TRUNCATE is a separate statement.** Add a `BEFORE TRUNCATE` trigger too, or revoke the privilege.
+- **Restrict the role.** Grant the application role `INSERT` and `SELECT` on the table, and nothing else.
+
+## Recording reads and sign-ins
+
+- **Reads of sensitive data** write a row with the action `<entity>.read` and the caller's id. Record them with the same
+  redaction, and keep the row small so the table stays manageable.
+- **Sign-ins and failures** need a separate stream, because a failed sign-in has no organization in many cases. Record them in
+  a table keyed by user id, with the IP address stored under your privacy policy.
+- **Exports** write one row when the export starts and one when it finishes or is downloaded.
+
+## Compliance is a program
+
+Standards such as these require policies, people, evidence and an audit, not only code. The template gives you controls to build on.
+It does not make a product compliant, and it does not certify anything.
+
+- **GDPR** requires a way to export and erase a person's data, a lawful basis for each use, and a retention schedule.
+  Anonymizing the actor (the audit schema already sets the actor to null when a user is deleted) keeps the log useful after erasure.
+- **SOC 2** asks for evidence over time: access reviews, change management, logs, and incident response. The audit log supplies much of the evidence.
+- **ISO/IEC 27001** asks for a documented information security management system, with risk assessment and controls.
+- **HIPAA** applies to protected health information in the United States. It needs business associate agreements with every vendor that touches the data.
+- **PCI DSS** applies to card data. Hosted payment pages keep most of it out of your scope, as described in [Payments](/docs/extensions/payments/).
+
+Ask counsel and an auditor which standards apply to your customers, and when.
+
+## Checklist
+
+- [ ] Reads of sensitive data, sign-ins and exports each write an audit row.
+- [ ] An append-only trigger is in place, with a decision recorded about organization deletion.
+- [ ] A retention schedule exists and runs with a controlled role.
+- [ ] The application role has only `INSERT` and `SELECT` on the audit table.
+- [ ] Someone owns the compliance program, and its evidence is collected on a schedule.

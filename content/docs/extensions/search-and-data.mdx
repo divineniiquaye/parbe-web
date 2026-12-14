@@ -1,0 +1,56 @@
+---
+title: Search and data lifecycle
+description: "How to add search over organization data, and how to meet export, deletion and retention obligations, in a Parbe project."
+---
+
+## What the template does today
+
+- **No search over application data.** Nothing indexes the rows in the `app` schema, and no endpoint searches them.
+- **Limited data lifecycle.** Deleting an organization cascades to its rows through `ON DELETE CASCADE` foreign keys.
+  Users are removed through their own deletion, and the audit log keeps the row with the actor set to null.
+- **No export and no deletion request flow.** A person cannot download their data or ask for its erasure through the product.
+
+The search on the documentation site is separate. It is a static index built when the site is built, and it has no
+server and no access to application data.
+
+## Search options
+
+| Option | Good for | Watch for |
+| --- | --- | --- |
+| PostgreSQL full-text search | Most products at the start. A `tsvector` column with a GIN index needs no extra service, and the `org_id` filter stays in the same query. | Ranking tuned by hand. Typos are not forgiven. |
+| `pg_trgm` trigram matching | Fuzzy matching of names and identifiers, next to full-text search | Index size grows with the data |
+| A dedicated search engine, such as Meilisearch, Typesense, OpenSearch or Algolia | Facets, typo tolerance and ranking at large scale | A second copy of the data to keep in step, with its own deletion rules |
+
+Start with PostgreSQL. Add a dedicated engine when measured search latency or relevance needs it.
+
+## Rules for search
+
+- **Filter by organization.** Every search query filters by `org_id`. With a dedicated engine, use one index per organization, or
+  a mandatory tenant filter that the server adds and the client cannot remove.
+- **Respect permissions in results.** A result a person cannot open must not appear, even as a title. Check authorization on the rows returned.
+- **Delete from the index.** When a row is deleted, remove it from the index in the same transaction, or from a job that retries until it succeeds.
+- **Index only what you need.** Keep personal data out of an index unless the search needs it.
+
+## Exports
+
+- **Generate large exports as jobs.** An export of many rows runs in a background job, not in a request. See [Webhooks and jobs](/docs/extensions/webhooks-and-jobs/).
+- **Store the file with an expiry.** Put the file in private storage with a short-lived download link, as described in [Uploads](/docs/extensions/uploads/).
+- **Audit the export.** Starting and downloading an export each write an audit row. See [Audit and compliance](/docs/extensions/audit-and-compliance/).
+- **Export only the caller's data.** An organization export is available to its owners and admins. A personal export contains only the person's own data.
+
+## Deletion and retention
+
+- **Define a retention period per table.** Write it down. Then schedule the deletion as a job that runs under a controlled role.
+- **Erasure requests.** A person's request to delete their data becomes a job. The job deletes or anonymizes each table, and it records what it did
+  in an audit row that keeps no personal data.
+- **Keep the audit trail.** An audit row can keep the action and the entity id after the person is gone, with the actor set to null.
+  Decide this with counsel before the first erasure request arrives.
+- **Backups.** Deleted data can remain in backups until they expire. Say so in your privacy notice, and set the backup retention to match.
+
+## Checklist
+
+- [ ] Search queries filter by `org_id`, with a test that another organization's rows never appear.
+- [ ] Results are checked against the caller's permissions.
+- [ ] Deletes remove index entries, and a failed removal retries.
+- [ ] Exports run as jobs, expire, and write audit rows.
+- [ ] Each table has a written retention period, and erasure requests have a documented procedure.

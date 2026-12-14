@@ -1,0 +1,100 @@
+---
+title: Operations
+description: "The checks, CI, git hooks, merge gate, lanes, build cache and deployment that the Parbe template runs on."
+---
+
+Setup, data, checks, CI and deployment. For how the code is organized, read [Architecture](/docs/architecture/).
+For the variables, read [Configuration](/docs/configuration/).
+
+## Prerequisites
+
+- [mise](https://mise.jdx.dev), which installs the pinned Node, pnpm, Rust and the build cache from `mise.toml`.
+- Docker, for the local PostgreSQL 17 container in `backend/compose.yaml`.
+- Git, with the hooks installed once per checkout.
+
+## Database
+
+- Migrations live in `backend/crates/parbe/migrations`. Run them locally with `mise run migrate:local`.
+  Production migrations run with `mise run migrate:production`, from the maintainer's environment only.
+- The Rust migrations create the `app` schema. The Better Auth tables live in `public`, and the admin app's
+  `auth:migrate` script creates them.
+- Migrations run as a separate step before a deploy. They never run when the API starts.
+- Database tests use `#[sqlx::test]`, which creates a fresh database for each test and applies every migration.
+  The tests need `DATABASE_URL` to point at a server where the test user can create databases. They fail rather
+  than skip when the server cannot be reached.
+
+## Checks and tests
+
+| Command | Runs |
+| --- | --- |
+| `mise run check` | Backend format and clippy, then frontend typecheck, lint and format. |
+| `mise run test` | Backend tests against the local database, then frontend unit tests. |
+| `mise run build` | The release API binary and the production builds of both apps. |
+| `mise run fmt` | Formats both halves. |
+| `mise run test:tooling` | Regression checks for the merge gate and the worktree scripts. It stubs the deploy and merge tools, so it never deploys or merges. |
+
+Commands run through mise, so local runs and CI use the same toolchain versions.
+
+## Continuous integration
+
+The CI workflow runs the frontend and backend jobs. Each job calls mise tasks, so the workflow holds no logic of its own.
+
+- Pull requests run the check and test jobs, a commit check on every commit, and a check of the pull request title.
+- A merge to `main` runs the build jobs.
+- Dependency update pull requests come from Dependabot, with a 14-day cooldown after each release.
+
+Every action in the workflows is pinned to a full commit SHA, with the tag in a comment.
+
+## Git hooks
+
+`mise run setup:hooks` installs the hooks:
+
+- **pre-commit** runs lint-staged for the frontend, and `cargo fmt --check` when Rust files are staged.
+- **commit-msg** runs commitlint, which requires Conventional Commits and a scope from the commitlint config.
+- **pre-push** refuses any push to `main`. Only the maintainer's environment sets the override variable that lets
+  the merge gate push.
+
+## Merging
+
+The merge script squash-merges a pull request only when every condition holds for the head commit: the pull
+request is open, not a draft, targets `main` and is mergeable; the newest CI run for that exact head succeeded;
+and the title passes commitlint. A dry run checks every condition and merges nothing.
+
+## Lanes and worktrees
+
+Parallel work happens in lanes: one branch in its own checkout. `mise run wt:new <type>/<scope>-<slug>` creates
+one from `origin/main` in a sibling directory. `mise run wt:rm` removes it after the merge, and refuses if it holds
+unpushed commits. Each lane has its own `target/` directory and its own local environment files. The worktree
+script writes local-only environment files with fresh random secrets, and never copies a production value from
+another checkout.
+
+## Build cache
+
+Rust builds run through [kache](https://github.com/kunobi-ninja/kache), a compiler cache that mise installs and
+sets as `RUSTC_WRAPPER`. `mise run cache:doctor` checks that it is active. The store is capped by `KACHE_MAX_SIZE`,
+which kache enforces while its daemon runs. `kache init` is never run, and `target/` is never shared between checkouts.
+
+## Deployment
+
+The template's own deployments use Vercel. Each deployable has its own Vercel project, and the team and project ids
+come from the environment, so the repository pins none of them.
+
+| Deployable | Built from | Identifiers |
+| --- | --- | --- |
+| API (container runtime) | `backend/`, using `backend/Dockerfile.vercel` | linked once with the Vercel CLI in `backend/` |
+| Admin app | `frontend/` | an organization id and a project id in the environment |
+| Public site | `frontend/` | an organization id and a project id in the environment |
+
+The deploy tasks run only in the maintainer's environment. To deploy somewhere else, change the deploy tasks in
+`mise.toml` and the `Dockerfile.vercel` for the API.
+
+The recommended production order is: migrate, then deploy the API, then the apps. Migrations never run on API startup.
+
+This documentation site is a different deployable. It is a static export published to GitHub Pages by its own
+workflow.
+
+## Operating rules
+
+- Logs never contain tokens, cookies, query strings or secret values. Keep it that way when you add logging.
+- Audit rows record every write. Do not delete them from application code.
+- Rotate `BETTER_AUTH_SECRET` and `AUTH_PROXY_TOKEN` together, and redeploy both apps in the same change.

@@ -1,0 +1,63 @@
+---
+title: Email
+description: "How the template sends verification, sign-in and password-reset codes today, where invitation email plugs in, and how to add a mail provider without breaking tenancy, audit or security rules."
+---
+
+## What the template does today
+
+- **Verification, sign-in and password reset** use email one-time codes. Better Auth creates and checks each
+  code through its `emailOTP` plugin, configured in `frontend/packages/auth/src/options.ts`.
+- **Sign-up requires a verified email.** The account is not signed in until its address is verified, and
+  verifying the emailed code is what starts the session.
+- **The code is handed to a mail sender.** The app registers one on the server with `setMailSender`, in
+  `frontend/packages/auth/src/one-time-code.ts`. The sender receives the recipient, the code and the purpose.
+- **No provider is built in.** Until a sender is registered, production refuses to send. Sign-up and password reset
+  fail closed, and the error says that no mail sender is registered.
+- **Development** prints each code to the console when `APP_ENV` is exactly `development`. Any other value prints nothing.
+- **Invitations** are recorded by `create_invitation` in `backend/crates/parbe/src/features/orgs/service.rs`. No email
+  is sent. The comment at that point marks sending as an extension point.
+- **Rate limits** on the code and password-reset endpoints are stored in the database, so the counters hold across
+  serverless instances.
+
+## Where to connect a provider
+
+1. **One-time codes.** In the admin app's server code, register a sender once with `setMailSender`. Keep the provider
+   key in the environment, and keep the template in server code, never in the browser.
+2. **Invitations.** The invitation is written in a transaction, and mail must not be sent from inside it. Instead,
+   write an outbox row in the same transaction as the invitation and its audit row. A worker then sends the mail and
+   marks the row sent. A failed send retries, and the record of the invitation always exists.
+   See [Webhooks and jobs](/docs/extensions/webhooks-and-jobs/).
+
+## Choosing a provider
+
+| Option | Good for | Watch for |
+| --- | --- | --- |
+| Amazon SES | The lowest unit cost at volume, especially inside AWS | You build the tooling yourself: templates, bounce and complaint handling, and a suppression list. |
+| Postmark | Transactional mail, where delivery speed and inbox placement matter most | It is built for transactional mail. Keep marketing mail on a separate stream or provider. |
+| Resend | Developer experience, React Email templates and a typed Node SDK | Check the current free tier and plan limits. |
+| SendGrid | Teams that already use Twilio's platform | The free tier has changed more than once. Check it before you choose. |
+
+Prices and free tiers change often. Check each provider's current pricing page before you decide.
+
+## Send safely
+
+- **Idempotency.** Send each message with an idempotency key built from its record, such as the invitation id. The
+  Resend SDK accepts one as the second argument of `resend.emails.create`. A retry then cannot send a second copy.
+- **Authenticated sending domain.** Publish SPF and DKIM records and a DMARC policy. Without them, codes land in spam.
+- **Suppression.** Process bounce and complaint events, and never send to a suppressed address again.
+- **No codes in logs.** A one-time code appears in the email and nowhere else: not in a log line, an error response,
+  an analytics event or a database row. The development console line is the only exception, and `APP_ENV` gates it.
+- **Minimal content.** A template shows only what the recipient may see. Never list other organizations or roles the
+  recipient does not hold.
+- **Unsubscribe.** Transactional mail such as codes and invitations does not need one. Notifications and product
+  updates need an unsubscribe link and a record of consent.
+- **Acceptance still checks the email.** An invitation link must not reveal the organization's other members. Accepting
+  an invitation still requires a verified address that matches the invitation.
+
+## Checklist
+
+- [ ] A sender is registered on the server, with a test for the production refusal.
+- [ ] Invitation mail goes through an outbox row written in the same transaction as the invitation and its audit row.
+- [ ] Sends carry an idempotency key, and a retry cannot send twice.
+- [ ] The sending domain authenticates, and bounce and complaint events update a suppression list.
+- [ ] A test confirms that no code or token reaches a log line.

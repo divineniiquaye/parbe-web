@@ -1,0 +1,69 @@
+---
+title: SSO and SCIM
+description: "How to add single sign-on with OIDC or SAML, and automatic user provisioning with SCIM, to a Parbe project, without letting an identity provider grant roles the organization did not approve."
+---
+
+## What the template does today
+
+- **Sign-in is email and password, plus email one-time codes.** The template has no single sign-on, no identity provider
+  configuration and no domain verification.
+- **Email is the identity key, and it cannot be changed.** Better Auth's `changeEmail` option is disabled in the auth
+  options. Any binding between an identity provider and a user must therefore key on the verified email address.
+- **No provisioning.** Members join through invitations only. Nothing creates or removes a member from an external directory.
+
+## Single sign-on
+
+Better Auth's SSO plugin, imported from `@better-auth/sso`, supports OIDC and SAML providers. Its `providersLimit`
+option caps how many providers may be registered. Register the plugin in `frontend/packages/auth/src/options.ts`, and check
+Better Auth's current SSO documentation for the setup steps.
+
+| Protocol | Good for | Watch for |
+| --- | --- | --- |
+| OIDC | Modern identity providers, which use JSON web tokens and are simpler to configure | Check the issuer, the audience and the token signature on every sign-in |
+| SAML | Older enterprise identity providers that still require it | Signature and audience checks are essential. Never disable them to make a test pass. |
+
+Provider configuration is stored in Better Auth's own tables. The template's rule still applies:
+the Rust API never reads its own roles from a token.
+
+## Roles from identity provider groups
+
+Enterprise customers often want groups in their identity provider to map to roles in Parbe. Build that mapping as data:
+
+- The organization owner maps each group to a role. The mapping lives in an `app` table with `org_id`.
+- A sign-in through the identity provider does not grant a role directly. It resolves to a membership, and the role comes from that membership.
+- The owner role can be granted only by an owner, as the existing rule requires. A group mapped to `owner` must be
+  refused unless the person granting it is an owner.
+
+## Domain rules
+
+- **Verify the domain first.** An organization may let a domain join automatically only after it proves ownership of the
+  domain, for example with a DNS record. Otherwise anyone who controls an email address on that domain could join.
+- **Just-in-time provisioning** creates a membership only through an invitation or an explicit domain-join setting that the owner turned on.
+- **Enforce SSO** is a per-organization policy. When an organization requires SSO, its members cannot sign in with a password or an email code.
+  Keep at least one owner able to sign in, so a broken provider cannot lock the organization out.
+
+## SCIM provisioning
+
+SCIM is the standard protocol that identity providers use to create, update and remove users automatically. Buyers in
+enterprise sales commonly ask for it. The template has no SCIM endpoint.
+
+Plan it as a set of routes in the Rust API, under `/v1`, with these rules:
+
+- Each request authenticates with an organization-scoped SCIM token, stored hashed, and shown to the owner once.
+- Creating a user creates a membership row with `org_id`, and that write is one transaction with one audit row.
+- **Deprovisioning** removes the membership and revokes the person's sessions in the same transaction. The audit row records the action.
+- Use the SCIM filter and pagination rules exactly. Identity providers test them strictly.
+
+## Rules
+
+- **No role from a claim.** A claim or a group in a token never sets a role directly. The mapping is data, and the membership holds the role.
+- **Audit every change to access.** Enabling SSO, changing a mapping, granting a role, and each provisioning event write one audit row.
+- **Test the failure paths.** Cover an expired assertion, a wrong audience, a removed group and a deprovisioned user, not only a successful sign-in.
+- **Keep an emergency path.** Document how an owner regains access if the identity provider fails.
+
+## Checklist
+
+- [ ] SSO validates issuer, audience and signature, with tests that a bad assertion is refused.
+- [ ] Domain auto-join works only after domain verification.
+- [ ] Group-to-role mappings are stored with `org_id`, and an owner-level grant needs an owner.
+- [ ] SCIM deprovisioning revokes sessions and writes one audit row, in one transaction.

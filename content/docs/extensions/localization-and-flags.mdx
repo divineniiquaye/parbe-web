@@ -1,0 +1,53 @@
+---
+title: Localization and feature flags
+description: "What the Parbe template does today for language, time zones and feature switches, and how to add translations and flags without breaking authorization or the error contract."
+---
+
+## What the template does today
+
+- **Interface text is English.** Labels and messages are written in the components. The template has no translation library and no message catalogs.
+- **Errors are stable codes.** The API returns codes such as `VALIDATION_ERROR` and `BUSINESS_RULE`, next to an English message. Clients that switch on
+  the code can translate the message without changing the API. See [Architecture](/docs/architecture/).
+- **Time zones are validated.** The domain crate's `timezone_name` function in `backend/crates/domain/src/validate.rs` accepts `UTC` and names in the
+  `Area/City` form, so a stored zone is a real identifier.
+- **Money is stored as minor units.** The admin app formats amounts for display with the currency code, so the same stored value can render in any locale.
+- **No feature flags.** Features are switched on by code, not by configuration.
+
+## Localization
+
+1. **Choose the routing.** Put the locale in the URL path or in a cookie. A path keeps links shareable. A cookie keeps URLs clean.
+2. **Use a message catalog per locale.** Use a library for Next.js that loads messages by key. Keep the keys stable, and keep the English text as the fallback.
+3. **Translate server messages by code.** The API's English messages stay as a fallback. The interface maps each code to a translated message.
+4. **Format with the platform.** Use `Intl.DateTimeFormat`, `Intl.NumberFormat` and `Intl.DisplayNames` for dates, numbers, currency and names, so the formats follow the locale.
+5. **Check the layout.** Some languages need more room, and some read right to left. Test the layouts with the longest translation, and check the [design reference](https://github.com/divineniiquaye/parbe/blob/main/DESIGN.md) before you change type sizes.
+
+Rules:
+
+- **Store the user's time zone** and show times in it, with the zone named in the interface.
+- **Never build a sentence by joining translated fragments.** Word order differs between languages, so use one message with placeholders.
+- **Keep personal names unmodified.** Store the name as entered, and never split it into fields that assume one culture's order.
+
+## Feature flags
+
+A flag lets you ship code switched off, turn a feature on for some organizations, and roll it back without a deploy.
+
+| Option | Good for | Watch for |
+| --- | --- | --- |
+| A flags table in PostgreSQL with per-organization overrides | Small teams, and flags that must follow the tenancy rules | You build the evaluation and the audit trail |
+| A managed flag service | Targeting rules, experiments and a review interface | Another service that must be available, and a copy of the flag state |
+
+Rules:
+
+- **Evaluate flags on the server.** Decide the value in the service layer or the route handler, then pass the result to the client. Do not ship the rule set to the browser.
+- **Flags never grant access.** Authorization is checked in the service layer with the caller's role. A flag can hide a feature, but it cannot open one a person is not allowed to use.
+- **Scope overrides to an organization.** An override row carries `org_id`, like every other tenant row.
+- **Audit flag changes.** Turning a flag on or off, and changing an override, each write one audit row.
+- **Remove flags after rollout.** A flag that stays forever becomes a second code path that nobody tests. Set a removal date when you create it.
+
+## Checklist
+
+- [ ] Every user-facing string is in a catalog, with a stable key.
+- [ ] API error codes are the only keys the interface uses to choose a message.
+- [ ] Dates, numbers and currency use `Intl` with the user's locale and time zone.
+- [ ] Flags are evaluated on the server, and no flag bypasses the authorization check.
+- [ ] Each flag has an owner and a removal date.

@@ -1,0 +1,66 @@
+---
+title: Payments
+description: "How to add subscriptions and one-off payments to a Parbe project with Stripe, including raw-body webhook verification, idempotent handling, money as integers and organization-level billing."
+---
+
+## What the template does today
+
+Nothing. The template has no billing tables, no plan limits and no payment provider. The admin app's
+`lib/money.ts` is the only money code. It formats minor units for display, and it stores nothing.
+
+## Where to connect it
+
+- **Billing belongs to the organization, not the user.** Store the provider's customer id on the `organizations`
+  row. Add a migration with `org_id`, the provider's ids and the current plan, and filter every read by `org_id`.
+- **Checkout starts on the server.** A route creates a hosted checkout session for the caller's organization, after
+  the service layer confirms that the caller is an owner or an admin.
+- **The webhook decides the state.** Do not trust the success redirect. Update the plan and the entitlements only
+  when a verified webhook arrives.
+
+## Options
+
+Stripe is the common choice for a SaaS starting point. Use its hosted checkout and its customer portal, so card
+numbers never reach your servers. That keeps your PCI DSS scope small. Check Stripe's current documentation for the
+checkout, subscription and portal options, since they change over time.
+
+Other providers follow the same model: a hosted page, a signed webhook, and ids you store on the organization.
+Compare them on tax handling, the countries you sell in, and the fees for your volume.
+
+## Webhook verification
+
+Verify every Stripe webhook before you act on it:
+
+- Read the **raw request body**. A parsed or re-serialized body fails verification, so the route must not use a JSON
+  parser before it verifies the signature.
+- Call `stripe.webhooks.constructEvent(rawBody, signatureHeader, secret)`. In runtimes that provide only SubtleCrypto,
+  use `constructEventAsync`.
+- Reject events whose signature fails, and return a client error without a body that describes the failure.
+
+## Idempotent handling
+
+Stripe delivers an event more than once, and it can deliver events out of order.
+
+- Record each event id in a table with a unique constraint on it. A duplicate insert means you already handled the
+  event, so return success and do nothing else.
+- Read the current subscription from Stripe when the order of events matters, rather than trusting the order you received them in.
+- Write the plan change, the entitlement change and the audit row in one transaction.
+
+## Money
+
+- Store amounts as integers in minor units (cents, for example), plus an ISO 4217 currency code. Never store floats.
+- Format amounts only at the edge, for display, the way `lib/money.ts` does.
+- Take tax, rounding and currency conversion from the provider's records, not from your own arithmetic.
+
+## Rules
+
+- **Owners and admins only** can start checkout or open the portal. The check belongs in the service layer.
+- **Audit billing changes.** A plan change, a cancellation and a failed payment each write one audit row.
+- **No card data.** Your database holds the provider's ids and the plan, never a card number.
+- **Entitlements are data.** Gate features on the plan stored in the database, and check the plan in the service layer.
+
+## Checklist
+
+- [ ] The webhook route reads the raw body and verifies the signature before it parses anything.
+- [ ] A test replays the same event and confirms the second delivery changes nothing.
+- [ ] Amounts are integers with a currency code.
+- [ ] Only owners and admins can start checkout, and the check is covered by a test.

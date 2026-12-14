@@ -1,0 +1,71 @@
+---
+title: File uploads
+description: "How to add file uploads to a Parbe project, with two approaches: a managed upload service in the T3 style, or your own object storage with signed URLs. Both keep uploads scoped to an organization and checked on the server."
+---
+
+## What the template does today
+
+Nothing. The template has no upload route, no object storage configuration, no file table and no
+size or type limits. A new upload feature starts from zero, so the decisions below are yours to make.
+
+## Where to connect it
+
+- **Upload routes belong to the admin app's server code**, because the browser never calls the Rust API. The route
+  checks the session, then asks for a signed upload target or accepts the file through the upload service.
+- **File metadata belongs in the `app` schema.** Add a migration with `org_id`, the storage key, the content type, the
+  size, the owner and a status. The Rust API owns this table, and every read filters by `org_id`.
+- **Record each upload and each delete** with `audit::write`, so the file's history is part of the audit log.
+
+## Options
+
+### Managed upload service (UploadThing)
+
+[UploadThing](https://github.com/pingdotgg/uploadthing) is the upload library commonly paired with the T3 stack.
+You declare a typed file router on the server:
+
+- `createUploadthing` creates the builder, and `f({ image: { maxFileSize, maxFileCount } })` declares each accepted
+  file type with its limits.
+- `.middleware` runs before the upload is accepted. Throw `UploadThingError("Unauthorized")` when the session or the
+  organization membership is missing, so the upload never starts.
+- `.onUploadComplete` runs after the file arrives. Write the metadata row and the audit row here.
+
+Use it when you want the upload widget, presigned transfers and storage handled for you, and you accept the provider's
+storage terms and pricing.
+
+### Your own object storage with signed URLs
+
+Use this when files must stay in your own bucket or region, or when you need full control of retention. The AWS SDK
+for JavaScript v3 signs the URLs for any S3-compatible store:
+
+- **Presigned PUT** with `getSignedUrl` from `@aws-sdk/s3-request-presigner`. The default expiry is 900 seconds. Add
+  `content-type` to `signableHeaders` so the signed URL binds the content type the client declares.
+- **Presigned POST** with `@aws-sdk/s3-presigned-post`. Add a `["content-length-range", min, max]` condition, and S3
+  rejects any body outside the range. Prefer this when size matters, since a PUT URL cannot limit its size. The default
+  expiry is 3600 seconds.
+- **Downloads** use a short-lived signed GET URL, issued only after the server checks that the caller belongs to the
+  file's organization.
+
+## Rules
+
+- **Organization-scoped keys.** Build storage keys from `org_id` and a random id, such as `orgs/<org_id>/<random>`. Never
+  use the user's file name as a key, and never let the client choose the key.
+- **Check the bytes, not the claim.** Sniff the file's magic bytes to confirm its type. Do not trust the extension or the
+  `Content-Type` the browser sends.
+- **Enforce the size on the server.** Use the presigned POST condition or the provider's `maxFileSize`. Check the size
+  again after upload.
+- **Short expiry.** Signed upload and download URLs expire in minutes. Issue a new one rather than extending one.
+- **Strip image metadata.** Photos often carry GPS coordinates in EXIF. Remove the metadata on the server before you store
+  a copy that other people can download.
+- **Scan before you share.** Scan files for malware before another user can open them, or quarantine them until the scan
+  passes.
+- **Quotas.** Cap storage and file count per organization, and check the quota in the same transaction that records the file.
+- **Deletion.** A delete removes the metadata, the stored object, and any copies, and writes an audit row. Keep the
+  metadata row when a retention policy requires a record of the deletion.
+
+## Checklist
+
+- [ ] Upload routes check the session and the organization membership before they issue a URL.
+- [ ] Keys are generated on the server and include `org_id`.
+- [ ] A test uploads a file with the wrong type and with an oversized body, and both are refused.
+- [ ] Downloads check the membership, and their URLs expire.
+- [ ] Each upload and delete writes one audit row.

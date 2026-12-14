@@ -1,0 +1,38 @@
+---
+title: Configuration
+description: "Which environment files exist, what each variable controls, and the rules that keep secrets and development behaviour in check."
+---
+
+Each package lists every variable it reads in its `.env.example`. Copy the example to `.env.local`, which git
+ignores, and fill it in. Never commit a real value, and never commit a `.env*` file other than an example.
+
+## Environment files
+
+| File | Read by | Holds |
+| --- | --- | --- |
+| `backend/.env.example` | the API and the `migrate` and `seed` binaries | `APP_ENV`, `PORT`, `RUST_LOG`, `API_CORS_ORIGINS`, `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `BETTER_AUTH_JWKS_URL`, `BETTER_AUTH_ISSUER`, `BETTER_AUTH_AUDIENCE`, `WEB_URL`, `ADMIN_URL` |
+| `frontend/apps/admin/.env.example` | the admin app | database URLs, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `PARBE_API_URL`, `APP_ENV`, `WEB_ORIGINS`, `AUTH_PROXY_TOKEN`, `AUTH_COOKIE_DOMAIN` |
+| `frontend/apps/web/.env.example` | the public site | the same auth settings as the admin app, for its proxy |
+
+## Rules that matter most
+
+- **Two database URLs.** `DATABASE_URL` is the pooled connection the API uses. `DATABASE_URL_UNPOOLED` is the
+  direct connection the migrations use. Locally, use the same value for both.
+- **The auth secret.** `BETTER_AUTH_SECRET` must be 32 or more random bytes. Generate one with
+  `openssl rand -base64 32`. The admin app refuses to start in production without it.
+- **Shared secrets move together.** `BETTER_AUTH_SECRET` and `AUTH_PROXY_TOKEN` must match between the apps
+  that use them. Rotate them by changing the environment and redeploying both apps together.
+- **`APP_ENV` fails closed.** Only the exact values `development`, `preview` and `production` are accepted.
+  Anything else counts as `production`.
+- **Development-only output.** When `APP_ENV` is exactly `development`, the admin app prints each one-time sign-in
+  code to its console. Any other value prints nothing, and the sign-in fails closed when no mail sender is
+  registered.
+
+`mise run dev:api` supplies working local defaults for the API, so a fresh checkout needs no edits to run it.
+
+## Where to change behaviour
+
+- The mail sender for one-time codes is registered on the server of the app that sends mail. See [Email](/docs/extensions/email/).
+- Better Auth rate limits are stored in the database, in the auth options, so the counters are shared across
+  serverless instances.
+- The API's CORS origins come from `API_CORS_ORIGINS`. List only the origins that call the API.

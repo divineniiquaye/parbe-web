@@ -1,0 +1,38 @@
+---
+title: Parbe documentation
+description: "What Parbe is, what it includes, what it does not include yet, and where to start."
+---
+
+Parbe is a neutral enterprise boilerplate for building production platforms. It is a template: you create
+your own repository from it, rename it, and build your product on top.
+
+## What the template includes
+
+- A **Rust API** (Axum, SQLx, PostgreSQL) with a versioned `/v1` surface, one error envelope, request ids,
+  an access log that never records secrets, and integration tests.
+- **Two Next.js apps**: a public site for marketing and account pages, and an admin app for the workspace.
+- **Identity** through Better Auth: email and password sign-up and sign-in, with email verification and
+  one-time codes by email for sign-in and password reset.
+- **Organizations** with owner, admin and member roles, invitations that match verified email addresses,
+  and a rule that roles come from membership and never from a token.
+- **An audit log** that records every write in the same transaction as the write.
+- **Operating rules**: pinned toolchains through mise, git hooks, a merge gate, CI, and a design reference.
+
+## What the template does not include
+
+Enterprise platforms usually need more than the list above. The template does not ship with uploads,
+SMS, AI, payments, outbound webhooks, background jobs, SSO, SCIM, search, metrics, feature flags or
+localization. The [extensions section](/docs/extensions/) describes each one: what the template does
+today, where the integration plugs in, the options, and the rules it must follow.
+
+## Where to start
+
+- [Getting started](/docs/getting-started/) runs the platform on your machine.
+- [Plan a project](/docs/plan-a-project/) turns an idea into a requirements document.
+- [Architecture](/docs/architecture/) explains how the code is organized and which rules it follows.
+- [Configuration](/docs/configuration/) lists every environment variable and what it controls.
+- [Operations](/docs/operations/) covers checks, CI, merging, lanes and deployment.
+- [Extensions](/docs/extensions/) covers what to build next.
+
+The template's source is at [divineniiquaye/parbe](https://github.com/divineniiquaye/parbe), under the MIT
+license. These docs are maintained in [divineniiquaye/parbe-web](https://github.com/divineniiquaye/parbe-web).

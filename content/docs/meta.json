@@ -1,0 +1,14 @@
+{
+  "title": "Parbe docs",
+  "pages": [
+    "index",
+    "getting-started",
+    "plan-a-project",
+    "architecture",
+    "configuration",
+    "operations",
+    "contributing",
+    "---Extensions---",
+    "extensions"
+  ]
+}

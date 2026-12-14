@@ -1,0 +1,17 @@
+{
+  "title": "Extensions",
+  "pages": [
+    "index",
+    "email",
+    "sms",
+    "uploads",
+    "ai",
+    "payments",
+    "webhooks-and-jobs",
+    "sso-and-scim",
+    "audit-and-compliance",
+    "search-and-data",
+    "observability-and-limits",
+    "localization-and-flags"
+  ]
+}

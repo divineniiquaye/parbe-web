@@ -1,0 +1,64 @@
+---
+title: Getting started
+description: "Set up a Parbe project on your machine and run its three processes against a local database."
+---
+
+Parbe is a template. Create your own repository from it, or clone it to read and try it first. The steps
+below run the whole platform on your machine.
+
+## Before you start
+
+- **mise** installs the pinned Node, pnpm, Rust and the build cache. Install it from
+  [mise.jdx.dev](https://mise.jdx.dev).
+- **Docker**, for the local PostgreSQL 17 container.
+- **Git**, with the git hooks installed once per checkout.
+
+## Get the code
+
+Create a repository from the template with the
+[template generator](https://github.com/divineniiquaye/parbe/generate), or clone it directly:
+
+```sh
+git clone https://github.com/divineniiquaye/parbe.git my-platform
+cd my-platform
+```
+
+## First run
+
+Run these once per checkout:
+
+```sh
+mise trust
+mise install
+mise run install        # frozen pnpm install
+mise run setup:hooks    # husky git hooks
+mise run db:up          # PostgreSQL 17 on 127.0.0.1:5433
+cp backend/.env.example backend/.env.local
+cp frontend/apps/admin/.env.example frontend/apps/admin/.env.local
+cp frontend/apps/web/.env.example frontend/apps/web/.env.local
+mise run migrate:local  # Rust migrations, then the Better Auth tables
+mise run seed:local     # demo accounts and one demo organization
+```
+
+Then start the three processes, each in its own terminal:
+
+| Command | Serves | Address |
+| --- | --- | --- |
+| `mise run dev:api` | Rust API | http://localhost:8080 |
+| `mise run dev:admin` | Admin app: sign-in and the workspace | http://localhost:3001 |
+| `mise run dev:web` | Public site and account pages | http://localhost:3000 |
+
+`mise run dev:api` supplies working local defaults, so a fresh checkout needs no edits to run the API.
+
+The demo accounts and their password are defined in `frontend/apps/admin/scripts/seed-auth.ts`. Change
+them before any shared environment uses the seed.
+
+Sign-up requires a verified email address, and verification uses a one-time code. When `APP_ENV` is exactly
+`development`, the admin app prints each code to its console, so you can finish a local sign-up without a mail
+provider. See [Configuration](/docs/configuration/).
+
+## Where to go next
+
+- [Architecture](/docs/architecture/) explains how the code is organized and the rules it follows.
+- [Plan a project](/docs/plan-a-project/) turns your idea into a requirements document.
+- [Extensions](/docs/extensions/) lists what the template does not include yet.

@@ -1,0 +1,54 @@
+---
+title: AI integration
+description: "How to add a language model, streaming chat and retrieval over organization data to a Parbe project, with the rules for keys, tenancy, prompt injection, cost and retention."
+---
+
+## What the template does today
+
+Nothing calls a model. The template has no AI SDK, no provider keys, no vector storage and no retrieval. Everything
+below is a plan for a feature you add.
+
+## Where to connect it
+
+- **Chat and generation routes belong to the admin app's server code**, in a route handler. The browser sends the
+  conversation, and the server calls the model. Keys never leave the server.
+- **The Vercel AI SDK** is the common choice for this in TypeScript. In a route handler, `convertToModelMessages` turns
+  the chat messages into model messages, `streamText` produces the answer, and `createUIMessageStreamResponse`
+  (or `toUIMessageStream`) streams it to the page.
+- **Provider packages** supply the model. For Anthropic, install `@ai-sdk/anthropic`. Choose the model ID from the
+  provider's current list. Examples at the time of writing include `claude-sonnet-5-5` and `claude-haiku-5-5`.
+- **Retrieval** stores embeddings in PostgreSQL with the `pgvector` extension. Add a migration that runs
+  `CREATE EXTENSION vector;`. The extension must be installed on the server, and the migration fails without it.
+  Compare embeddings with the cosine distance operator `<=>`.
+
+## Options for retrieval
+
+| Option | Good for | Watch for |
+| --- | --- | --- |
+| pgvector in the same database | Modest data sizes, with the same backups, transactions and `org_id` filters as the rest of the schema | Index tuning and memory at large sizes |
+| A managed vector database | Large corpora and features such as hybrid search | A second system to secure, back up and keep in step with your rows |
+
+## Rules
+
+- **Keys on the server only.** Never send a provider key to the browser, and never log it.
+- **Tenant filter on every retrieval.** Every vector query filters by `org_id`, exactly like any other query. A
+  similarity search that skips the filter returns other organizations' documents.
+- **Documents are untrusted input.** A document or web page can contain instructions that try to override your prompt
+  (prompt injection). Never let retrieved text grant a permission or change a role. Authorization stays in the service layer.
+- **Tools act through the service layer.** If the model can create or change data, the tool calls the same service
+  function the interface uses, with the same authorization and one audit row for each write.
+- **Limits per organization.** Set token budgets and request limits for each organization, and stop a runaway loop
+  with a maximum number of steps.
+- **Cost is a metric.** Record tokens and cost per organization and per feature. Log counts, not content.
+- **Personal data in prompts.** A prompt can carry personal data. Set a retention period for stored conversations,
+  and let an organization delete them.
+- **Provider terms.** Check whether the provider uses your data for training, how long it keeps prompts and where it
+  processes them. Choose the terms that fit your customers' contracts.
+
+## Checklist
+
+- [ ] Keys are read on the server, and the browser receives only the streamed answer.
+- [ ] Every retrieval query filters by `org_id`, with a test that another organization's document is never returned.
+- [ ] A test feeds an instruction through a document and confirms that it changes no permission.
+- [ ] Tool writes go through the service layer and write one audit row each.
+- [ ] Token budgets and step limits are set per organization.

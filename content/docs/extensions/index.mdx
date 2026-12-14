@@ -1,0 +1,45 @@
+---
+title: Extensions
+description: "What the Parbe template does not include yet, where each capability plugs in, and the rules every extension must follow."
+---
+
+Parbe gives you identity, organizations, roles, invitations and an audit log. Most platforms also need the
+capabilities below, and the template does not ship with them. Each guide says what the template does today,
+where the capability connects, the options, and the rules it must follow.
+
+## Capability map
+
+| Capability | In the template today | Guide |
+| --- | --- | --- |
+| Email | Verification, sign-in and password-reset codes go to a mail sender that you register. Invitations are recorded without mail. | [Email](/docs/extensions/email/) |
+| SMS | Not included | [SMS](/docs/extensions/sms/) |
+| File uploads | Not included | [Uploads](/docs/extensions/uploads/) |
+| AI | Not included | [AI](/docs/extensions/ai/) |
+| Payments | Not included | [Payments](/docs/extensions/payments/) |
+| Webhooks and background jobs | Not included | [Webhooks and jobs](/docs/extensions/webhooks-and-jobs/) |
+| SSO and SCIM | Email and password sign-in only | [SSO and SCIM](/docs/extensions/sso-and-scim/) |
+| Audit and compliance | One audit row for each write. Reads and sign-ins are not recorded. | [Audit and compliance](/docs/extensions/audit-and-compliance/) |
+| Search and data | Not included | [Search and data](/docs/extensions/search-and-data/) |
+| Observability and limits | Request ids, an access log, timeouts and sign-in rate limits | [Observability and limits](/docs/extensions/observability-and-limits/) |
+| Localization and feature flags | Not included | [Localization and flags](/docs/extensions/localization-and-flags/) |
+
+## Rules every extension follows
+
+These come from the [architecture](/docs/architecture/) and apply to every capability above.
+
+1. **Scope every row to an organization.** Store `org_id` and filter by it in every query, including reads,
+   background jobs and webhook handlers.
+2. **Check authorization in the service layer.** A check in the interface or a feature flag never replaces it.
+   Roles come from the membership, never from a token.
+3. **Audit every write** in the same transaction as the write, with secrets redacted.
+4. **Keep secrets on the server.** Never send a provider key to a browser, and never log a token, a one-time code
+   or a payload that contains one.
+5. **Return the error envelope**, with the codes described in the architecture page. Keep internal detail out of messages.
+6. **Verify inbound webhooks over the raw body**, and make every handler idempotent.
+7. **Add a migration rather than editing one.** A committed migration is append-only.
+8. **Test the failure and authorization cases**, not only the normal path.
+
+## Before you choose a provider
+
+Prices, free tiers and plan limits change often. Check each provider's current pricing, limits and terms before
+you commit. Compare them on data location, audit and retention, and how they handle personal data.

@@ -1,0 +1,97 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+/* Fumadocs UI ships utility classes; scan its build so Tailwind keeps the ones the docs use. */
+@source "../node_modules/fumadocs-ui/dist/**/*.js";
+
+/*
+ * Parbe web tokens, from DESIGN.md. Light theme only: the site has no dark mode.
+ * Names follow the Tailwind v4 namespaces, so `bg-aubergine`, `text-obsidian` and `rounded-pill` exist.
+ */
+@theme {
+  --color-aubergine: #3c315b;
+  --color-ghost-lavender: #e2dffe;
+  --color-periwinkle: #ab9ff2;
+  --color-cornflower-pop: #4a87f2;
+  --color-buttercream: #ffffc4;
+  --color-blush-mist: #ffdadc;
+  --color-mint-signal: #2ec08b;
+  --color-paper-white: #fdfcfe;
+  --color-obsidian: #1c1c1c;
+  --color-fog: #86848d;
+  --color-ash: #e9e8ea;
+  --color-bone: #f4f2f4;
+
+  --font-sans:
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Type scale. Each size carries its line height and its tracking. */
+  --text-body: 16px;
+  --text-body--line-height: 1.4;
+  --text-caption: 13px;
+  --text-caption--line-height: 1.35;
+  --text-body-sm: 15px;
+  --text-body-sm--line-height: 1.4;
+  --text-subheading: 20px;
+  --text-subheading--line-height: 1.35;
+  --text-heading-sm: 24px;
+  --text-heading-sm--line-height: 1.25;
+  --text-heading: 30px;
+  --text-heading--line-height: 1.21;
+  --text-heading-lg: 64px;
+  --text-heading-lg--line-height: 1.1;
+  --text-display: 96px;
+  --text-display--line-height: 1;
+
+  --radius-pill: 100px;
+  --radius-card: 24px;
+  --radius-link: 32px;
+
+  /* The only shadow in the system: the violet halo on primary actions. */
+  --shadow-glow: 0px 0px 4px 0px rgb(226 223 254);
+
+  /* The docs keep the palette. Muted text is obsidian at 70 percent, which passes 4.5:1 on paper. */
+  --color-fd-background: #fdfcfe;
+  --color-fd-foreground: #1c1c1c;
+  --color-fd-muted: #f4f2f4;
+  --color-fd-muted-foreground: #605f60;
+  --color-fd-popover: #fdfcfe;
+  --color-fd-popover-foreground: #1c1c1c;
+  --color-fd-card: #fdfcfe;
+  --color-fd-card-foreground: #1c1c1c;
+  --color-fd-border: #e9e8ea;
+  --color-fd-primary: #3c315b;
+  --color-fd-primary-foreground: #fdfcfe;
+  --color-fd-secondary: #f4f2f4;
+  --color-fd-secondary-foreground: #1c1c1c;
+  --color-fd-accent: #e2dffe;
+  --color-fd-accent-foreground: #3c315b;
+  --color-fd-ring: #3c315b;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper-white);
+    color: var(--color-obsidian);
+    font-family: var(--font-sans);
+    font-weight: 350;
+    letter-spacing: -0.025em;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-weight: 350;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-aubergine);
+    outline-offset: 2px;
+  }
+}
