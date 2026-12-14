@@ -51,6 +51,11 @@
   /* The only shadow in the system: the violet halo on primary actions. */
   --shadow-glow: 0px 0px 4px 0px rgb(226 223 254);
 
+  /* Motion. DESIGN.md "Motion" says where each one applies. */
+  --ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --duration-enter: 720ms;
+  --duration-step: 360ms;
+
   /* The docs keep the palette. Muted text is obsidian at 70 percent, which passes 4.5:1 on paper. */
   --color-fd-background: #fdfcfe;
   --color-fd-foreground: #1c1c1c;
@@ -93,5 +98,114 @@
   :focus-visible {
     outline: 2px solid var(--color-aubergine);
     outline-offset: 2px;
+  }
+}
+
+/*
+ * Motion, from DESIGN.md "Motion". Only opacity and transform move. Content is visible without script:
+ * an animation starts from the first frame and never hides a section on its own. The one exception is the
+ * fallback below, which runs only after the page has loaded its script and only where scroll timelines are missing.
+ */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Entrance on load, for the hero and page heads. Stagger with delay-1 to delay-3. */
+.enter {
+  animation: rise var(--duration-enter) var(--ease-standard) both;
+  animation-delay: var(--enter-delay, 0ms);
+}
+
+.delay-1 {
+  --enter-delay: 80ms;
+}
+
+.delay-2 {
+  --enter-delay: 160ms;
+}
+
+.delay-3 {
+  --enter-delay: 240ms;
+}
+
+/* A planner step arriving. Each step mounts a new section, so this runs on every change of step. */
+.enter-step {
+  animation: rise var(--duration-step) var(--ease-standard) both;
+}
+
+/* Scroll-driven reveal, where the browser supports scroll timelines: an item rises as it enters the viewport. */
+@supports (animation-timeline: view()) {
+  .reveal {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 40%;
+  }
+}
+
+/* Fallback for browsers without scroll timelines. RevealFallback adds .reveal-fallback and then .in. */
+html.reveal-fallback .reveal {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0);
+  transition:
+    opacity var(--duration-enter) var(--ease-standard),
+    transform var(--duration-enter) var(--ease-standard);
+}
+
+html.reveal-fallback .reveal.in {
+  opacity: 1;
+  transform: none;
+}
+
+/* Reading progress along the top edge. Decorative, so it is hidden from assistive technology. */
+.scroll-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 50;
+  height: 3px;
+  background: var(--color-periwinkle);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .scroll-progress {
+    animation: grow linear both;
+    animation-timeline: scroll(root block);
+  }
+}
+
+/* Reduced motion: no entrance, reveal or progress animation. The content is shown in its final state. */
+@media (prefers-reduced-motion: reduce) {
+  .enter,
+  .enter-step,
+  .reveal {
+    animation: none !important;
+  }
+
+  html.reveal-fallback .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .scroll-progress {
+    display: none;
   }
 }

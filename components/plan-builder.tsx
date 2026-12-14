@@ -52,7 +52,8 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-8">
+    // Each step mounts its own section, so enter-step plays when the reader moves to a step.
+    <section className="enter-step flex flex-col gap-8">
       <div className="flex flex-col gap-2">
         <h2 className="text-heading-sm text-aubergine">{title}</h2>
         {description ? <p className="text-body-sm text-obsidian">{description}</p> : null}

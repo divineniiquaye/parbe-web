@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import type { ReactNode } from "react";
 
+import { RevealFallback } from "@/components/reveal-fallback";
 import { RootProvider } from "@/components/root-provider";
 import { site } from "@/lib/site";
 
@@ -28,6 +29,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={inter.variable}>
       <body className="min-h-dvh">
+        <div className="scroll-progress" aria-hidden="true" />
+        <RevealFallback />
         <RootProvider>{children}</RootProvider>
       </body>
     </html>

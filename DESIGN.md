@@ -123,9 +123,46 @@ These classes live in `components/ui.ts`.
 
 - Every interactive element has a visible focus ring: a 2px aubergine outline, offset by 2px.
 - Colour is never the only signal. An error has text, and a status has a label.
-- Motion is limited to colour transitions of 150ms. Nothing moves across the layout.
+- Motion follows the [Motion](#motion) section. Reduced motion turns every animation off.
 - Form errors are announced: each field links its error with `aria-describedby`, and the planner's review step has a live region.
 - Headings follow the document order, and each page has one `h1`.
+
+## Motion
+
+The reference supplied for this project has no motion guidance. The motion below is a decision of this site. It is written
+here so that it can be reviewed like any other visual rule.
+
+Principles:
+
+- Motion shows order and arrival. It does not decorate.
+- Content is visible without script, and an animation starts from its first frame. Nothing waits on an animation to be read.
+- Only opacity and transform animate. Nothing animates layout, so nothing shifts while it moves.
+- Reduced motion turns every animation off, and each element is shown in its final state.
+
+Tokens, in `app/global.css`:
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--ease-standard` | `cubic-bezier(0.2, 0.7, 0.2, 1)` | Every entrance and reveal |
+| `--duration-enter` | 720ms | Hero entrance and scroll reveals |
+| `--duration-step` | 360ms | A planner step arriving |
+| Colour transition | 150ms | Buttons, navigation and tags (`components/ui.ts`) |
+
+Patterns:
+
+| Pattern | Where | How it works |
+| --- | --- | --- |
+| Entrance | Home hero, plan page head | `.enter`, staggered with `.delay-1` to `.delay-3` (80ms steps) |
+| Scroll reveal | Cards, lists and section headings | `.reveal`. A scroll timeline where the browser has one. Elsewhere, `components/reveal-fallback.tsx` uses an IntersectionObserver. |
+| Reading progress | Every page | `.scroll-progress`, a 3px periwinkle bar driven by the scroll position. Not shown where scroll timelines are missing. |
+| Planner step | Plan page | `.enter-step` on each step section. It plays when the reader moves to a step. |
+
+The fallback is the one place where the page hides content, and only after the script has run. It applies to a `.reveal`
+item that is still below the fold, and it is never applied under reduced motion. Without it, a browser with no scroll
+timelines would show the content with no motion at all.
+
+Not used: parallax, looping or autoplaying animation, motion on hover beyond the colour transitions, and any animation longer
+than 720ms.
 
 ## Deliberate departures
 
@@ -152,6 +189,7 @@ Do:
 - Alternate light and aubergine sections.
 - Use obsidian text on every light fill, and paper white text on aubergine.
 - Use the measured pairs in the contrast table, and no others.
+- Animate only opacity and transform, and use the motion tokens for timing.
 
 Do not:
 
@@ -162,3 +200,5 @@ Do not:
 - Use gradients, patterns or background images.
 - Set body text above 16px, or use a line height above 1.4 for body copy.
 - Use fog, periwinkle or cornflower pop as text colour on a light surface.
+- Animate width, height, margins or any other layout property, or loop an animation.
+- Hide content behind an animation, other than the reveal fallback described in Motion.
