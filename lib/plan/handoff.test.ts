@@ -115,18 +115,33 @@ test("OpenCode Desktop types the prompt in only when a folder is named", () => {
 
 test("OpenCode on a phone shares the whole plan to the app, with no length limit", () => {
   for (const platform of ["ios", "android"] as const) {
-    const handoff = open("opencode", platform, large);
+    const handoff = buildHandoff("opencode", { platform, markdown: large, canShare: true });
+    assert.ok(handoff.available);
     assert.ok(handoff.share?.includes(site.templateRepository));
     assert.ok(handoff.share?.endsWith(large));
-    assert.equal(handoff.url, "opencode://new-session");
-    assert.equal(handoff.clipboard, handoff.share);
+    assert.ok(handoff.prefilled);
+    assert.match(handoff.opens, /share sheet/);
   }
   assert.match(
     open("opencode", "ios").fallback?.url ?? "",
     /^https:\/\/apps\.apple\.com\/.*\/opencode\//,
   );
   assert.match(open("opencode", "android").fallback?.url ?? "", /id=ai\.opencode\.mobilecode$/);
-  assert.equal(open("opencode", "macos").share, undefined);
+  // A computer's share sheet does not reach OpenCode Desktop, which takes its prompt from the link.
+  const mac = buildHandoff("opencode", { platform: "macos", markdown: small, canShare: true });
+  assert.ok(mac.available && mac.share === undefined);
+});
+
+test("without a share sheet, OpenCode on a phone opens a new session and says to paste", () => {
+  const handoff = open("opencode", "android");
+  assert.equal(handoff.url, "opencode://new-session");
+  assert.equal(handoff.share, undefined);
+  assert.ok(!handoff.prefilled);
+  assert.doesNotMatch(handoff.opens, /share sheet/);
+  assert.ok(
+    handoff.clipboard.includes(site.templateRepository) && handoff.clipboard.endsWith(small),
+  );
+  assert.match(handoff.next, /Paste/);
 });
 
 test("Codex opens the desktop app with the prompt, and the web elsewhere", () => {
@@ -145,17 +160,23 @@ test("Duet documents no prompt link, so the whole prompt goes on the clipboard",
   }
 });
 
-test("every target gives each platform a link or a reason, and a phone's app link sits behind a share sheet", () => {
+test("every target gives each platform a link or a reason, and a phone gets only a scheme its app registers", () => {
   for (const target of TARGET_IDS) {
     for (const platform of ALL_PLATFORMS) {
-      const handoff = buildHandoff(target, { platform, markdown: large });
-      if (!handoff.available) {
-        assert.ok(handoff.reason.length > 0);
-        continue;
-      }
-      assert.ok(handoff.clipboard.length > 0 && handoff.next.length > 0);
-      if ((platform === "ios" || platform === "android") && opensApp(handoff.url)) {
-        assert.ok(handoff.share, `${target} on ${platform}: ${handoff.url}`);
+      for (const canShare of [false, true]) {
+        const handoff = buildHandoff(target, { platform, markdown: large, canShare });
+        if (!handoff.available) {
+          assert.ok(handoff.reason.length > 0);
+          continue;
+        }
+        assert.ok(handoff.clipboard.length > 0 && handoff.next.length > 0);
+        // The OpenCode phone apps register opencode://; no other tool's phone app registers a scheme.
+        if ((platform === "ios" || platform === "android") && opensApp(handoff.url)) {
+          assert.ok(
+            handoff.url.startsWith("opencode://"),
+            `${target} on ${platform}: ${handoff.url}`,
+          );
+        }
       }
     }
   }

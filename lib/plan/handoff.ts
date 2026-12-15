@@ -26,6 +26,8 @@ export type HandoffOptions = {
   markdown: string;
   /** An absolute folder on this computer for the agent to work in. Ignored unless `isLocalFolder` accepts it. */
   folder?: string;
+  /** Whether the browser has a system share sheet (`navigator.share`). */
+  canShare?: boolean;
 };
 
 /** A tool's web version copies its own prompt; a download page copies nothing. */
@@ -121,7 +123,7 @@ const DESKTOP: readonly Platform[] = ["macos", "windows", "linux"];
 
 export function buildHandoff(
   target: TargetId,
-  { platform, markdown, folder = "" }: HandoffOptions,
+  { platform, markdown, folder = "", canShare = false }: HandoffOptions,
 ): Handoff {
   const mobile = isMobile(platform);
   const desktop = DESKTOP.includes(platform);
@@ -183,22 +185,33 @@ export function buildHandoff(
       if (mobile) {
         // The phone apps take a prompt only through the share sheet: `opencode://new-session` opens an
         // empty draft. The share sheet carries the whole plan, so no length limit applies.
-        const prompt = handoffPrompt(markdown, Number.POSITIVE_INFINITY).text;
+        const fallback = {
+          label: "Get the OpenCode app",
+          url:
+            platform === "ios"
+              ? "https://apps.apple.com/us/app/opencode/id6788226734"
+              : "https://play.google.com/store/apps/details?id=ai.opencode.mobilecode",
+        };
+        if (canShare) {
+          const prompt = handoffPrompt(markdown, Number.POSITIVE_INFINITY).text;
+          return {
+            available: true,
+            url: "opencode://new-session",
+            opens: "the share sheet. Pick OpenCode, choose a project and send",
+            prefilled: true,
+            share: prompt,
+            clipboard: prompt,
+            next: "Pick OpenCode in the share sheet.",
+            fallback,
+          };
+        }
         return {
           available: true,
           url: "opencode://new-session",
-          opens: "the share sheet. Pick OpenCode, choose a project and send",
-          prefilled: true,
-          share: prompt,
-          clipboard: prompt,
-          next: "If no share sheet opened, paste the prompt from the clipboard into the new session.",
-          fallback: {
-            label: "Get the OpenCode app",
-            url:
-              platform === "ios"
-                ? "https://apps.apple.com/us/app/opencode/id6788226734"
-                : "https://play.google.com/store/apps/details?id=ai.opencode.mobilecode",
-          },
+          opens: "a new session in the OpenCode app",
+          prefilled: false,
+          ...pasteAll(markdown),
+          fallback,
         };
       }
       if (!desktop) {
