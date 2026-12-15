@@ -178,19 +178,63 @@
   animation: rise var(--duration-step) var(--ease-standard) both;
 }
 
-/* Scroll-driven reveal, where the browser supports scroll timelines: an item rises as it enters the viewport. */
+/*
+ * Scroll reveal: an item unrolls from its top edge as it enters, like a sheet turned down onto the page.
+ * It hinges on the top edge, so the bottom swings in toward the reader while it fades up.
+ */
+@keyframes unroll {
+  from {
+    opacity: 0;
+    transform: perspective(1000px) rotateX(-38deg) translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1000px) rotateX(0deg) translate3d(0, 0, 0);
+  }
+}
+
+/*
+ * Pages: each home-page band is a sheet laid over the one before. It overlaps the previous band and has rounded
+ * top corners, so the stack shows. As a band leaves through the top of the screen it tips back from its top edge
+ * and shrinks a little, so the next sheet rolls over it.
+ */
+@keyframes page-away {
+  to {
+    transform: perspective(1600px) rotateX(9deg) scale(0.93);
+    filter: brightness(0.82);
+  }
+}
+
+.page {
+  position: relative;
+}
+
+.page + .page {
+  margin-top: -40px;
+  border-radius: 40px 40px 0 0;
+}
+
 @supports (animation-timeline: view()) {
   .reveal {
-    animation: rise linear both;
+    transform-origin: 50% 0%;
+    animation: unroll linear both;
     animation-timeline: view();
-    animation-range: entry 0% entry 40%;
+    animation-range: entry 0% entry 65%;
+  }
+
+  .page {
+    transform-origin: 50% 100%;
+    animation: page-away linear both;
+    animation-timeline: view();
+    animation-range: exit 0% exit 100%;
   }
 }
 
 /* Fallback for browsers without scroll timelines. RevealFallback adds .reveal-fallback and then .in. */
 html.reveal-fallback .reveal {
   opacity: 0;
-  transform: translate3d(0, 24px, 0);
+  transform: perspective(1000px) rotateX(-38deg) translate3d(0, 16px, 0);
+  transform-origin: 50% 0%;
   transition:
     opacity var(--duration-enter) var(--ease-standard),
     transform var(--duration-enter) var(--ease-standard);
@@ -225,6 +269,7 @@ html.reveal-fallback .reveal.in {
   .enter,
   .enter-step,
   .reveal,
+  .page,
   .menu-panel:not([hidden]) {
     animation: none !important;
   }
@@ -238,4 +283,19 @@ html.reveal-fallback .reveal.in {
   .scroll-progress {
     display: none;
   }
+}
+
+/* The docs take the brand: aubergine headings and links, a periwinkle underline. */
+.prose {
+  --tw-prose-headings: var(--color-aubergine);
+  --tw-prose-links: var(--color-aubergine);
+}
+
+.prose a:not([class~="not-prose"]) {
+  text-decoration-color: var(--color-periwinkle);
+  text-decoration-thickness: 2px;
+}
+
+#nd-page h1 {
+  color: var(--color-aubergine);
 }
