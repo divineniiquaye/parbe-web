@@ -151,3 +151,16 @@ test("every target gives each platform a link or a reason, and phones never get 
     }
   }
 });
+
+test("a web fallback copies its own prompt, and a download page copies nothing", () => {
+  const codex = open("codex", "macos").fallback;
+  assert.equal(codex?.url, "https://chatgpt.com/codex");
+  assert.ok(codex?.copy?.clipboard.includes(site.templateRepository));
+  assert.ok(codex?.copy?.clipboard.endsWith(small));
+
+  const claude = open("claude-code", "linux", large).fallback;
+  assert.equal(claude?.copy?.clipboard, large);
+  assert.match(claude?.copy?.next ?? "", /Paste/);
+
+  assert.equal(open("opencode", "windows").fallback?.copy, undefined);
+});

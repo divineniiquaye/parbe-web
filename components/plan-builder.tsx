@@ -269,6 +269,18 @@ function PlanHandoff({
       ? `Use a full path, such as ${FOLDER_EXAMPLES[platform]}.`
       : undefined;
 
+  // The link follows at once: waiting on the clipboard would lose the click that lets a
+  // browser hand a link to an app.
+  const send = (tool: string, clipboard: string, next: string, retry: string) => {
+    navigator.clipboard.writeText(clipboard).then(
+      () => announce(`Opening ${tool}. Plan copied. ${next}${retry}`),
+      () =>
+        announce(
+          `Opening ${tool}. The plan was not copied: select the preview and copy it.${retry}`,
+        ),
+    );
+  };
+
   return (
     <div className="flex flex-col gap-6 rounded-card border border-ash p-6">
       <div className="flex flex-col gap-2">
@@ -309,25 +321,14 @@ function PlanHandoff({
             );
           }
           const app = opensApp(handoff.url);
-          const send = () => {
-            const fallback = handoff.fallback
-              ? ` If nothing opens, use ${handoff.fallback.label}.`
-              : "";
-            // The link follows at once: waiting on the clipboard would lose the click that lets a
-            // browser hand a link to an app.
-            navigator.clipboard.writeText(handoff.clipboard).then(
-              () => announce(`Opening ${name}. Plan copied. ${handoff.next}${fallback}`),
-              () =>
-                announce(
-                  `Opening ${name}. The plan was not copied: select the preview and copy it.${fallback}`,
-                ),
-            );
-          };
+          const fallback = handoff.fallback;
+          const fallbackCopy = fallback?.copy;
+          const retry = fallback ? ` If nothing opens, use ${fallback.label}.` : "";
           return (
             <li key={target} className="flex flex-col gap-2">
               <a
                 href={handoff.url}
-                onClick={send}
+                onClick={() => send(name, handoff.clipboard, handoff.next, retry)}
                 // A web page opens in a new tab so the plan stays here; an app link leaves the page as it is.
                 target={app ? undefined : "_blank"}
                 rel={app ? undefined : "noopener noreferrer"}
@@ -341,14 +342,20 @@ function PlanHandoff({
                   ? "The prompt is filled in for you."
                   : "Paste the plan from the clipboard."}
               </p>
-              {handoff.fallback ? (
+              {fallback ? (
                 <a
-                  href={handoff.fallback.url}
+                  href={fallback.url}
+                  onClick={
+                    fallbackCopy
+                      ? () =>
+                          send(`${name} on the web`, fallbackCopy.clipboard, fallbackCopy.next, "")
+                      : undefined
+                  }
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-caption text-aubergine underline underline-offset-4"
+                  className="inline-flex min-h-11 items-center self-start text-caption text-aubergine underline underline-offset-4"
                 >
-                  {handoff.fallback.label}
+                  {fallback.label}
                 </a>
               ) : null}
             </li>

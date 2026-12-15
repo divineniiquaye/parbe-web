@@ -29,6 +29,9 @@ export type HandoffOptions = {
   folder?: string;
 };
 
+/** A tool's web version copies its own prompt; a download page copies nothing. */
+export type Fallback = { label: string; url: string; copy?: { clipboard: string; next: string } };
+
 export type Handoff =
   | {
       available: true;
@@ -42,7 +45,7 @@ export type Handoff =
       /** What to do once the tool is open. */
       next: string;
       /** A second link for when the first opens nothing, such as an app that is not installed. */
-      fallback?: { label: string; url: string };
+      fallback?: Fallback;
     }
   | { available: false; reason: string };
 
@@ -143,7 +146,7 @@ export function buildHandoff(
           clipboard,
           next,
           // The claude-cli link works only after Claude Code has run once on this computer.
-          fallback: { label: "Open Claude Code on the web", url: web },
+          fallback: { label: "Open Claude Code on the web", url: web, copy: { clipboard, next } },
         };
       }
       return {
@@ -240,7 +243,7 @@ export function buildHandoff(
           prefilled: true,
           clipboard,
           next,
-          fallback: { label: "Open Codex on the web", url: web },
+          fallback: { label: "Open Codex on the web", url: web, copy: pasteAll(markdown) },
         };
       }
       // No documented link passes a prompt to Codex on the web or in the phone apps.
