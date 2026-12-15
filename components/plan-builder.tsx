@@ -1,8 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { type ChangeEvent, type ReactNode, useId, useMemo, useState } from "react";
+import {
+  type ChangeEvent,
+  type ReactNode,
+  useId,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
+import { buildHandoff, isLocalFolder, opensApp, type TargetId, TARGETS } from "@/lib/plan/handoff";
+import { detectPlatform, isMobile, type Platform } from "@/lib/plan/platform";
 import {
   buildRequirements,
   COMPLIANCE,
@@ -207,6 +216,146 @@ function CheckboxGroup({
         </label>
       ))}
     </fieldset>
+  );
+}
+
+const PLATFORM_NAMES: Record<Platform, string> = {
+  ios: "an iPhone or iPad",
+  android: "an Android device",
+  macos: "a Mac",
+  windows: "a Windows computer",
+  linux: "a Linux computer",
+  other: "a device without a desktop app for these tools",
+};
+
+const FOLDER_EXAMPLES: Partial<Record<Platform, string>> = {
+  macos: "/Users/you/code/acme",
+  windows: "C:\\code\\acme",
+  linux: "/home/you/code/acme",
+};
+
+// The platform never changes while the page is open, so there is nothing to subscribe to.
+const subscribeNever = () => () => {};
+
+function readPlatform(): Platform {
+  const hints = navigator as Navigator & { userAgentData?: { platform?: string } };
+  return detectPlatform({
+    userAgent: navigator.userAgent,
+    platform: hints.userAgentData?.platform,
+    maxTouchPoints: navigator.maxTouchPoints,
+  });
+}
+
+function PlanHandoff({
+  markdown,
+  blocked,
+  announce,
+}: {
+  markdown: string;
+  blocked: boolean;
+  announce: (message: string) => void;
+}) {
+  // The static export renders without a browser; the platform is read once the page runs.
+  const platform = useSyncExternalStore(subscribeNever, readPlatform, () => null);
+  const [folder, setFolder] = useState("");
+
+  if (platform === null) {
+    return null;
+  }
+
+  const desktop = FOLDER_EXAMPLES[platform] !== undefined;
+  const folderError =
+    folder.trim() !== "" && !isLocalFolder(folder.trim())
+      ? `Use a full path, such as ${FOLDER_EXAMPLES[platform]}.`
+      : undefined;
+
+  return (
+    <div className="flex flex-col gap-6 rounded-card border border-ash p-6">
+      <div className="flex flex-col gap-2">
+        <h3 className="text-body text-aubergine">Start building</h3>
+        <p className={hint}>
+          You are on {PLATFORM_NAMES[platform]}, so each button opens the{" "}
+          {isMobile(platform) ? "phone app" : "desktop app"} where one exists. It copies the plan
+          first, and sends it only to the tool you choose.
+        </p>
+      </div>
+      {desktop ? (
+        <TextField
+          name="folder"
+          label="Project folder on this computer (optional)"
+          value={folder}
+          onChange={setFolder}
+          placeholder={FOLDER_EXAMPLES[platform]}
+          hintText="Claude Code and Codex open in this folder. OpenCode needs it to fill in the prompt."
+          error={folderError}
+        />
+      ) : null}
+      <ul className="grid gap-4 sm:grid-cols-2">
+        {(Object.keys(TARGETS) as TargetId[]).map((target) => {
+          const name = TARGETS[target];
+          const handoff = buildHandoff(target, { platform, markdown, folder });
+          if (blocked || !handoff.available) {
+            return (
+              <li key={target} className="flex flex-col gap-2">
+                <button type="button" disabled className={button.secondary}>
+                  {name}
+                </button>
+                <p className={hint}>
+                  {handoff.available
+                    ? "Fix the fields on the earlier steps first."
+                    : handoff.reason}
+                </p>
+              </li>
+            );
+          }
+          const app = opensApp(handoff.url);
+          const send = () => {
+            const fallback = handoff.fallback
+              ? ` If nothing opens, use ${handoff.fallback.label}.`
+              : "";
+            // The link follows at once: waiting on the clipboard would lose the click that lets a
+            // browser hand a link to an app.
+            navigator.clipboard.writeText(handoff.clipboard).then(
+              () => announce(`Opening ${name}. Plan copied. ${handoff.next}${fallback}`),
+              () =>
+                announce(
+                  `Opening ${name}. The plan was not copied: select the preview and copy it.${fallback}`,
+                ),
+            );
+          };
+          return (
+            <li key={target} className="flex flex-col gap-2">
+              <a
+                href={handoff.url}
+                onClick={send}
+                // A web page opens in a new tab so the plan stays here; an app link leaves the page as it is.
+                target={app ? undefined : "_blank"}
+                rel={app ? undefined : "noopener noreferrer"}
+                className={button.secondary}
+              >
+                {name}
+              </a>
+              <p className={hint}>
+                Opens {handoff.opens}.{" "}
+                {handoff.prefilled
+                  ? "The prompt is filled in for you."
+                  : "Paste the plan from the clipboard."}
+              </p>
+              {handoff.fallback ? (
+                <a
+                  href={handoff.fallback.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-caption text-aubergine underline underline-offset-4"
+                >
+                  {handoff.fallback.label}
+                </a>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -496,7 +645,7 @@ export function PlanBuilder() {
         {step === 4 ? (
           <Section
             title="Review"
-            description="The document is written in your browser. Nothing you type is sent anywhere."
+            description="The document is written in your browser. Nothing you type is sent anywhere until you open it in a tool below."
           >
             {attempted && preview.issues.length > 0 ? (
               <div className="rounded-card border border-obsidian p-6">
@@ -537,6 +686,11 @@ export function PlanBuilder() {
               value={preview.markdown}
               aria-label="Requirements preview"
               className="w-full resize-y rounded-card border border-fog bg-paper-white p-6 font-mono text-caption leading-[1.5] text-obsidian focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aubergine"
+            />
+            <PlanHandoff
+              markdown={documentForDownload().markdown}
+              blocked={preview.issues.length > 0}
+              announce={setAnnouncement}
             />
           </Section>
         ) : null}

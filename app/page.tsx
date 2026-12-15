@@ -157,7 +157,8 @@ export default function HomePage() {
               </h2>
               <p className="max-w-2xl text-subheading">
                 Answer a few questions about the product. The planner writes a requirements document
-                you keep in your new repository. Nothing you type leaves the browser.
+                you keep in your new repository, or hand to a coding agent. Nothing leaves the
+                browser until you do.
               </p>
               <Link href="/plan/" className={`${button.hero}`}>
                 Open the planner

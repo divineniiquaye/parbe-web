@@ -1,0 +1,263 @@
+// Links that open a finished plan in a coding agent. Pure, like the planner: the page passes the
+// platform it detected and the document it built, and gets back a link to put on a button.
+//
+// Only link formats the vendors document are used. Where a tool documents no way to pass a prompt,
+// the link opens the tool and the page puts the plan on the clipboard to paste.
+//   Claude Code: https://code.claude.com/docs/en/deep-links and https://code.claude.com/docs/en/mobile
+//   Claude Duet: https://support.claude.com/en/articles/17631495-get-started-with-claude-duet
+//   OpenCode: packages/desktop/.../deep_links/parse.rs in github.com/anomalyco/opencode
+//   Muse: https://ai.meta.com/muse/
+//   Codex: https://learn.chatgpt.com/docs/reference/commands
+
+import { site } from "../site.ts";
+import { isMobile, type Platform } from "./platform.ts";
+
+export const TARGETS = {
+  "claude-code": "Claude Code",
+  "claude-duet": "Claude Duet",
+  opencode: "OpenCode",
+  muse: "Muse",
+  codex: "ChatGPT Codex",
+} as const;
+
+export type TargetId = keyof typeof TARGETS;
+
+export type HandoffOptions = {
+  platform: Platform;
+  markdown: string;
+  /** An absolute folder on this computer for the agent to work in. Ignored unless `isLocalFolder` accepts it. */
+  folder?: string;
+};
+
+export type Handoff =
+  | {
+      available: true;
+      url: string;
+      /** Where the link goes, for the button's description. */
+      opens: string;
+      /** True when the link carries the prompt, so the person only has to send it. */
+      prefilled: boolean;
+      /** What the page copies before following the link. */
+      clipboard: string;
+      /** What to do once the tool is open. */
+      next: string;
+      /** A second link for when the first opens nothing, such as an app that is not installed. */
+      fallback?: { label: string; url: string };
+    }
+  | { available: false; reason: string };
+
+// Claude Code documents 5,000 characters for `q`. The other links document no limit, so they get a
+// smaller one that browsers and operating systems pass on without trouble.
+const CLAUDE_CODE_LIMIT = 5000;
+const UNDOCUMENTED_LIMIT = 4000;
+
+const INTRO =
+  `Build this project from the Parbe template (${site.templateRepository}). ` +
+  "Follow the template's AGENTS.md, and start with a plan before you change any code.";
+
+const HEADING = "Requirements document:";
+
+/** The prompt for a tool that takes `limit` characters: the whole document when it fits, else a request to paste it. */
+export function handoffPrompt(
+  markdown: string,
+  limit: number,
+): { text: string; complete: boolean } {
+  const full = `${INTRO}\n\n${HEADING}\n\n${markdown}`;
+  if (full.length <= limit) {
+    return { text: full, complete: true };
+  }
+  return { text: `${INTRO}\n\n${HEADING}\n\n`, complete: false };
+}
+
+/**
+ * An absolute folder on this computer: `/…` or `C:\…`. OpenCode refuses anything else, including
+ * relative paths, `..` segments and network shares, so the page checks before building the link.
+ */
+export function isLocalFolder(folder: string): boolean {
+  if (folder.length === 0 || [...folder].some((c) => c.charCodeAt(0) < 0x20 || c === "\u007f")) {
+    return false;
+  }
+  if (/^[/\\]{2}/.test(folder)) {
+    return false;
+  }
+  if (!/^(\/|[A-Za-z]:[/\\])/.test(folder)) {
+    return false;
+  }
+  return !folder.split(/[/\\]/).some((segment) => segment === "." || segment === "..");
+}
+
+function query(params: Record<string, string | undefined>): string {
+  // encodeURIComponent writes a space as %20, which the Claude Code links require; `+` would stay a plus.
+  return Object.entries(params)
+    .filter((entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== "")
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join("&");
+}
+
+function withPrompt(markdown: string, limit: number) {
+  const prompt = handoffPrompt(markdown, limit);
+  return {
+    prompt: prompt.text,
+    clipboard: markdown,
+    next: prompt.complete
+      ? "Check the prompt, then send it."
+      : "The plan is too long for the link. Paste it from the clipboard at the end of the prompt, then send it.",
+  };
+}
+
+function pasteAll(markdown: string) {
+  const prompt = handoffPrompt(markdown, Number.POSITIVE_INFINITY).text;
+  return { clipboard: prompt, next: "Paste the prompt from the clipboard and send it." };
+}
+
+const DESKTOP: readonly Platform[] = ["macos", "windows", "linux"];
+
+export function buildHandoff(
+  target: TargetId,
+  { platform, markdown, folder = "" }: HandoffOptions,
+): Handoff {
+  const mobile = isMobile(platform);
+  const desktop = DESKTOP.includes(platform);
+  const dir = desktop && isLocalFolder(folder.trim()) ? folder.trim() : undefined;
+
+  switch (target) {
+    case "claude-code": {
+      const { prompt, clipboard, next } = withPrompt(markdown, CLAUDE_CODE_LIMIT);
+      const web = `https://claude.ai/code?${query({ prompt })}`;
+      if (mobile) {
+        return {
+          available: true,
+          url: `https://claude.ai/code/new?${query({ q: prompt, mode: "plan" })}`,
+          opens: "the Claude app, or claude.ai if it is not installed",
+          prefilled: true,
+          clipboard,
+          next,
+        };
+      }
+      if (desktop) {
+        return {
+          available: true,
+          url: `claude-cli://open?${query({ q: prompt, cwd: dir })}`,
+          opens: "Claude Code in your terminal",
+          prefilled: true,
+          clipboard,
+          next,
+          // The claude-cli link works only after Claude Code has run once on this computer.
+          fallback: { label: "Open Claude Code on the web", url: web },
+        };
+      }
+      return {
+        available: true,
+        url: web,
+        opens: "Claude Code on the web",
+        prefilled: true,
+        clipboard,
+        next,
+      };
+    }
+
+    case "claude-duet": {
+      // Duet documents its web address and apps, but no way to pass a prompt.
+      return {
+        available: true,
+        url: "https://claude.ai/duet",
+        opens: mobile
+          ? "Claude Duet, in the app if your phone hands the link to it"
+          : "Claude Duet on the web",
+        prefilled: false,
+        ...pasteAll(markdown),
+        fallback: mobile
+          ? { label: "Get the Claude Duet app", url: "https://claude.ai/get-duet" }
+          : undefined,
+      };
+    }
+
+    case "opencode": {
+      if (!desktop) {
+        return {
+          available: false,
+          reason: "OpenCode has no phone app. Open this page on a computer.",
+        };
+      }
+      // OpenCode types a link's prompt in only when the link also names a folder to open.
+      if (dir) {
+        const { prompt, clipboard, next } = withPrompt(markdown, UNDOCUMENTED_LIMIT);
+        return {
+          available: true,
+          url: `opencode://new-session?${query({ directory: dir, prompt })}`,
+          opens: "OpenCode Desktop, in the folder you named",
+          prefilled: true,
+          clipboard,
+          next,
+          fallback: { label: "Get OpenCode Desktop", url: "https://opencode.ai/docs" },
+        };
+      }
+      return {
+        available: true,
+        url: "opencode://new-session",
+        opens: "a new session in OpenCode Desktop",
+        prefilled: false,
+        ...pasteAll(markdown),
+        fallback: { label: "Get OpenCode Desktop", url: "https://opencode.ai/docs" },
+      };
+    }
+
+    case "muse": {
+      // Muse documents phone apps and a desktop app, but no web address and no link that opens them
+      // with a prompt. The store page opens the app when it is installed.
+      if (platform === "ios") {
+        return {
+          available: true,
+          url: "https://apps.apple.com/us/app/muse-from-meta/id6760173601",
+          opens: "Muse in the App Store, where Open starts the app",
+          prefilled: false,
+          ...pasteAll(markdown),
+        };
+      }
+      if (platform === "android") {
+        return {
+          available: true,
+          url: "https://play.google.com/store/apps/details?id=com.facebook.aura",
+          opens: "Muse in Google Play, where Open starts the app",
+          prefilled: false,
+          ...pasteAll(markdown),
+        };
+      }
+      return {
+        available: false,
+        reason: "Muse documents no link for computers. Open this page on your phone to start Muse.",
+      };
+    }
+
+    case "codex": {
+      const web = "https://chatgpt.com/codex";
+      if (desktop) {
+        const { prompt, clipboard, next } = withPrompt(markdown, UNDOCUMENTED_LIMIT);
+        return {
+          available: true,
+          url: `codex://threads/new?${query({ prompt, path: dir })}`,
+          opens: "a new chat in the ChatGPT desktop app",
+          prefilled: true,
+          clipboard,
+          next,
+          fallback: { label: "Open Codex on the web", url: web },
+        };
+      }
+      // No documented link passes a prompt to Codex on the web or in the phone apps.
+      return {
+        available: true,
+        url: web,
+        opens: mobile
+          ? "Codex, in the ChatGPT app if your phone hands the link to it"
+          : "Codex on the web",
+        prefilled: false,
+        ...pasteAll(markdown),
+      };
+    }
+  }
+}
+
+/** Whether a link leaves the browser for an app (a custom scheme) rather than loading a web page. */
+export function opensApp(url: string): boolean {
+  return !url.startsWith("https://");
+}

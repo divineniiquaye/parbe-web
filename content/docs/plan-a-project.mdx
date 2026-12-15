@@ -15,12 +15,35 @@ need, where it runs and which compliance rules apply. It then writes a Markdown 
    links to its guide in these docs. Choosing a native mobile app also asks for its stack: Expo with Uniwind,
    NitroUI or Exact.
 4. **Delivery**: compliance rules, where the project will run, and the scale you expect.
-5. **Review**: issues to fix, warnings, a preview of the document, and buttons to download or copy it.
+5. **Review**: issues to fix, warnings, a preview of the document, buttons to download or copy it, and
+   buttons that start building it in a coding agent.
 
 ## Your answers stay in your browser
 
-The planner runs entirely in your browser. It does not save your answers or send them anywhere, and the
-document exists on your device only after you download it.
+The planner runs entirely in your browser. It does not save your answers or send them anywhere. The
+document leaves your device only when you download it or open it in one of the tools below.
+
+## Start building in a coding agent
+
+The Review step can hand the plan to Claude Code, Claude Duet, OpenCode, Muse or ChatGPT Codex. Each button
+copies the plan to the clipboard, then opens the tool. The page reads your device to choose the link: a phone
+gets the phone app, and a computer gets the desktop app for its operating system.
+
+| Tool | Phone | Mac, Windows and Linux |
+| --- | --- | --- |
+| Claude Code | The Claude app, with the prompt filled in. Without the app, claude.ai opens instead. | Claude Code in the terminal, with the prompt filled in. The link works after Claude Code has run once on the computer. A second link opens Claude Code on the web. |
+| Claude Duet | claude.ai/duet. Paste the plan. | claude.ai/duet. Paste the plan. |
+| OpenCode | No phone app. | OpenCode Desktop. Name a project folder to have the prompt filled in; otherwise paste the plan. |
+| Muse | The Muse page in the App Store or Google Play, where Open starts the app. Paste the plan. | No documented link. |
+| ChatGPT Codex | chatgpt.com/codex. Paste the plan. | A new chat in the ChatGPT desktop app, with the prompt filled in. |
+
+A prompt that is filled in is not sent until you send it. A link holds only so much text: Claude Code takes
+5,000 characters, and the planner keeps the other links under 4,000. When the plan is longer, the prompt asks
+for the document and you paste it from the clipboard. Claude Duet and Muse document no way to fill in a
+prompt, so you paste the whole prompt yourself.
+
+The optional project folder applies on a computer. Claude Code and Codex open in it, and OpenCode fills in
+the prompt only when it has one.
 
 ## What the document is
 
