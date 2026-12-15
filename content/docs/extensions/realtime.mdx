@@ -1,0 +1,45 @@
+---
+title: Realtime
+description: "How to show changes as they happen in a Parbe project, from polling to server-sent events and hosted realtime services, without breaking organization isolation."
+---
+
+## What the template does today
+
+Nothing pushes changes to a page. The admin app reads data when a page renders or an action completes, and the
+browser never connects to the Rust API.
+
+## Options, simplest first
+
+- **Polling.** The page asks for changes every so often, through the admin app's server. It needs no new
+  infrastructure and works on every host. Poll the smallest thing that answers the question, such as an unread count
+  or a `max(updated_at)`.
+- **Server-sent events.** The admin app's server holds a response open and writes events to it. It is one-way, works
+  over plain HTTP, and reconnects by itself. Serverless functions have a time limit, so the browser reconnects when a
+  stream ends.
+- **WebSockets.** Two-way, for collaboration or chat. Serverless hosts do not keep sockets open, so a WebSocket
+  server needs a long-running process or a hosted service.
+- **A hosted realtime service**, such as Ably, Pusher or Liveblocks. The service holds the connections. Your server
+  publishes events and signs each person's subscription.
+
+## Where events come from
+
+PostgreSQL's `LISTEN` and `NOTIFY` can tell a long-running server that a row changed. Notify after the transaction
+commits, with only ids in the payload, and let the listener load the data with the normal, organization-scoped query.
+For a hosted service, publish from the same outbox worker that sends [notifications](/docs/extensions/notifications/).
+
+## Rules
+
+- **Authorize the subscription.** A person subscribes only to channels of an organization they belong to, checked on
+  the server when the subscription starts. Name channels with the organization id, such as `org:<id>:jobs`.
+- **Send ids, not data.** An event says what changed. The page fetches the data through the normal route, which
+  checks access again.
+- **Revoke on removal.** When a person leaves an organization or signs out, close their subscriptions.
+- **Keep tokens out of URLs.** Authenticate the connection with the session cookie or a short-lived token in a
+  header or the first message, never in the query string.
+
+## Checklist
+
+- [ ] The simplest option that meets the need is chosen, starting with polling.
+- [ ] Subscriptions are authorized per organization on the server.
+- [ ] Events carry ids only, and data is fetched through scoped routes.
+- [ ] Subscriptions close when membership ends.

@@ -4,25 +4,67 @@ description: "What the Parbe template does not include yet, where each capabilit
 ---
 
 Parbe gives you identity, organizations, roles, invitations and an audit log. Most platforms also need the
-capabilities below, and the template does not ship with them. Each guide says what the template does today,
-where the capability connects, the options, and the rules it must follow.
+capabilities below. The template ships a few of them in part, and none of them whole. Each guide says what the
+template does today, where the capability connects, the options, and the rules it must follow.
 
 ## Capability map
+
+### Communication
 
 | Capability | In the template today | Guide |
 | --- | --- | --- |
 | Email | Verification, sign-in and password-reset codes go to a mail sender that you register. Invitations are recorded without mail. | [Email](/docs/extensions/email/) |
 | SMS | Not included | [SMS](/docs/extensions/sms/) |
+| Notifications | Not included | [Notifications](/docs/extensions/notifications/) |
+
+### Product
+
+| Capability | In the template today | Guide |
+| --- | --- | --- |
 | File uploads | Not included | [Uploads](/docs/extensions/uploads/) |
 | AI | Not included | [AI](/docs/extensions/ai/) |
 | Payments | Not included | [Payments](/docs/extensions/payments/) |
+| Content management | The public site's pages are code | [Content management](/docs/extensions/cms/) |
+| Analytics | Not included | [Analytics](/docs/extensions/analytics/) |
+| Realtime | Not included | [Realtime](/docs/extensions/realtime/) |
+| Search and data | Not included | [Search and data](/docs/extensions/search-and-data/) |
+| Localization and feature flags | Not included | [Localization and flags](/docs/extensions/localization-and-flags/) |
+
+### Integrations and scheduled work
+
+| Capability | In the template today | Guide |
+| --- | --- | --- |
 | Webhooks and background jobs | Not included | [Webhooks and jobs](/docs/extensions/webhooks-and-jobs/) |
+| Scheduled jobs | Not included. Expired sessions are purged at sign-in. | [Scheduled jobs](/docs/extensions/scheduled-jobs/) |
+
+### Enterprise and compliance
+
+| Capability | In the template today | Guide |
+| --- | --- | --- |
 | SSO and SCIM | Email and password sign-in only | [SSO and SCIM](/docs/extensions/sso-and-scim/) |
 | Audit and compliance | One audit row for each write. Reads and sign-ins are not recorded. | [Audit and compliance](/docs/extensions/audit-and-compliance/) |
-| Search and data | Not included | [Search and data](/docs/extensions/search-and-data/) |
-| Observability and limits | Request ids, an access log, timeouts and sign-in rate limits | [Observability and limits](/docs/extensions/observability-and-limits/) |
-| Localization and feature flags | Not included | [Localization and flags](/docs/extensions/localization-and-flags/) |
-| Native mobile apps | Not included | [Mobile apps](/docs/extensions/mobile/) and the [feature plan](/docs/extensions/mobile-plan/) |
+
+### Security
+
+| Capability | In the template today | Guide |
+| --- | --- | --- |
+| Application security | Organization scoping, roles from the membership, audited writes and a redacting access log | [Application security](/docs/extensions/security/application/) |
+| Dependencies | Locked installs, Dependabot and actions pinned by commit | [Dependencies](/docs/extensions/security/dependencies/) |
+| Security headers | Framing, MIME, referrer and HSTS headers on both apps | [Security headers](/docs/extensions/security/headers/) |
+| IP geolocation | Not included | [IP geolocation](/docs/extensions/security/geolocation/) |
+| Rate limits | Sign-in limits in Better Auth, and a per-client limit on `/v1` | [Rate limits](/docs/extensions/security/rate-limits/) |
+
+### Operations
+
+| Capability | In the template today | Guide |
+| --- | --- | --- |
+| Observability | Request ids, an access log and timeouts | [Observability and limits](/docs/extensions/observability-and-limits/) |
+
+### Platforms
+
+| Capability | In the template today | Guide |
+| --- | --- | --- |
+| Native mobile apps | Not included | [Mobile apps](/docs/extensions/mobile/), with Expo, NitroUI or Exact, and the [feature plan](/docs/extensions/mobile/plan/) |
 
 ## Rules every extension follows
 

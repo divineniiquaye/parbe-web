@@ -1,0 +1,100 @@
+---
+title: Exact
+description: "Build the mobile app with Exact, Expo's Rust-based framework: views in Contract, data in TypeScript or Rust, and sign-in with a bearer session."
+---
+
+Read [Mobile apps](/docs/extensions/mobile/) first for what every stack shares: the folder, the API calls, the brand
+tokens and the rules.
+
+<Callout type="warn">
+  Exact's repository opened in November 2026 and had no tagged release in December 2026. It is installed from a
+  checkout of its repository, and its documentation changes daily. Pin the checkout to a commit, and treat the app as
+  an experiment until Exact publishes versioned releases.
+</Callout>
+
+## The stack
+
+[Exact](https://exact.expo.dev/) is an app framework from Expo, released under the MIT license. Its source is at
+[github.com/expo/exact](https://github.com/expo/exact), and most of it is Rust.
+
+- **Views** are written in Contract, Exact's own declarative language, in `app.contract`. Tags such as `list`, `row`,
+  `column`, `button`, `input` and `text` are laid out with CSS names: flex, grid and gap.
+- **Data** is written in TypeScript, in `app.ts`, which runs on Hermes, or in Rust, for apps created with `--rust`.
+- **Rendering** uses each platform's own controls: UIKit on iOS, AppKit on macOS and the DOM on the web.
+- **Targets** include iOS, Android, macOS, Windows, Linux, tvOS, watchOS and the web.
+- **Permissions** are grants: a data module declares what it may do, such as `net.fetch` for network requests or
+  `sqlite.open` for a database file.
+
+Because views are not React, Uniwind does not apply. Styles are CSS properties in Contract, and brand tokens live in
+`app.forma`, which can import a Tailwind theme such as `frontend/packages/brand/src/tokens.css`.
+
+## Toolchain
+
+From Exact's installation guide:
+
+- **Bun** 1.4.2 runs all of Exact's tooling. Node and npm are not needed.
+- **Rust**, at the stable version in Exact's `rust-toolchain.toml`, for native builds and for apps with Rust data.
+- **iOS** builds need Xcode, and the iOS Simulator needs macOS.
+- **Android** builds need JDK 17.0.16 or newer.
+
+## Create the app
+
+Exact has no npm package yet. Clone it outside your repository, then create the app in `mobile/`:
+
+```sh
+git clone https://github.com/expo/exact.git ~/exact
+cd <path to your repository>
+bun ~/exact/scripts/exact.mjs new mobile
+cd mobile
+```
+
+In the app, check each platform, install what is missing, and start the first iOS build, which takes ten to fifteen
+minutes:
+
+```sh
+bun ~/exact/scripts/exact.mjs setup --check --platform ios
+bun ~/exact/scripts/exact.mjs setup --check --platform android
+bun ~/exact/scripts/exact.mjs setup
+bun exact.mjs ios --prebuild
+```
+
+`bun exact.mjs verify ios` and `bun exact.mjs verify android` build and check the app for each phone platform.
+Record the Exact commit you used, and upgrade it deliberately, in its own pull request, with `bun exact.mjs update`.
+
+## Sign in with a bearer session
+
+Exact's `fetch` runs in TypeScript data modules, behind the `net.fetch` grant. Its documentation does not describe how
+it handles cookies, so use Better Auth's `bearer` plugin, which needs none:
+
+1. Add the `bearer` plugin, from `better-auth/plugins/bearer`, to the plugins in
+   `frontend/packages/auth/src/options.ts`. It returns the session token in a `set-auth-token` response header and
+   accepts it back as `Authorization: Bearer`.
+2. Keep the session token in Exact's secrets interface, which is grant-checked. Before you rely on it, confirm in
+   Exact's documentation that it is backed by the Keychain on iOS and the Keystore on Android. Never keep a token in
+   `storage.fs` or `storage.sqlite`.
+3. Get access tokens from `/api/auth/token` and call the API as [Mobile apps](/docs/extensions/mobile/) describes.
+
+A native app sends no `Origin` header, and Better Auth checks the origin of some requests. Test sign-in and sign-out
+against a staging host first.
+
+## Device features
+
+- **Push notifications** with `@exact/push`, which exchanges an Expo push token, and `@exact/notifications` for local
+  notifications.
+- **Camera** with `@exact/camera` and `@exact/media-capture`, each with its grant.
+- **Files** with the `pick` file picker and `storage.fs`.
+
+Add a module with `bun exact.mjs add <module>`.
+
+## Known limits
+
+Exact's documentation lists gaps that are still open, among them: no packaged command-line tool, platform features
+that are implemented but not yet qualified on Windows, and some painted and GPU features refused on Android and
+macOS. Read the current list before you commit to a feature.
+
+## Checklist
+
+- [ ] The Exact checkout is pinned to a recorded commit.
+- [ ] The `bearer` plugin is enabled, and sign-in works on a real device against staging.
+- [ ] The session token lives in the secrets interface, confirmed to use the Keychain and the Keystore.
+- [ ] Brand tokens are imported into `app.forma`, and CI checks they match `tokens.css`.

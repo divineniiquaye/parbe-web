@@ -1,6 +1,6 @@
 ---
 title: Observability and limits
-description: "What the Parbe template logs and limits today, what is missing for production operations, and how to add metrics, trace export, error tracking and rate limits without leaking secrets."
+description: "What the Parbe template logs and limits today, what is missing for production operations, and how to add metrics, trace export, error tracking and quotas without leaking secrets."
 ---
 
 ## What the template does today
@@ -13,14 +13,17 @@ description: "What the Parbe template logs and limits today, what is missing for
 - **Timeouts.** A timeout layer ends requests that run too long.
 - **Panic handling.** A panic becomes a generic `500`, and the detail stays on the server.
 - **Health.** `/health` reports whether the database is reachable.
-- **Sign-in rate limits.** Better Auth rate limits its code and password endpoints, with counters stored in the database.
+- **Rate limits.** Better Auth limits its sign-in, code and password endpoints, with counters in the database. The API
+  limits each client on `/v1`, with counters in each process. [Rate limits](/docs/extensions/security/rate-limits/)
+  describes both, and their gaps.
 
 ## What is missing
 
 - **Metrics.** No request counters, latency histograms or queue depth.
 - **Exported traces.** Spans stay in the process logs. Nothing sends them to a tracing backend.
 - **Error tracking.** Nothing groups exceptions or alerts on a new error.
-- **API rate limits.** The Rust API has no per-caller or per-organization limit. Only sign-in endpoints are limited.
+- **Shared rate limits.** The API counts requests in each process and keys them on the caller's address, which is the
+  admin app's server for every browser request. See [rate limits](/docs/extensions/security/rate-limits/).
 - **Quotas.** No plan or usage limit exists to enforce.
 - **Alerts and dashboards.** Nothing pages a person when the error rate rises.
 
@@ -29,8 +32,8 @@ description: "What the Parbe template logs and limits today, what is missing for
 - **OpenTelemetry.** The `tracing` ecosystem bridges to OpenTelemetry, so spans and metrics can leave the process over OTLP to a
   collector or to a vendor. Choose one exporter, and make its endpoint and headers environment variables.
 - **Error tracking.** A hosted error tracker groups exceptions and alerts on new ones. Check that it can scrub request bodies and headers before it sends anything.
-- **Rate limits.** Add middleware in the API that limits requests per organization and per token. Store the counters where every
-  instance can read them, which means the database or a shared cache, because serverless instances do not share memory.
+- **Rate limits.** Key the API limit on the person and the organization, and share the counters between instances, as
+  [rate limits](/docs/extensions/security/rate-limits/) describes.
 - **Quotas.** Store each organization's limits in the database, check them in the service layer, and return `422` with a named rule when a quota is reached.
 
 ## Rules
@@ -46,6 +49,6 @@ description: "What the Parbe template logs and limits today, what is missing for
 
 - [ ] An exporter sends spans and metrics to a named backend, with credentials in the environment.
 - [ ] Error tracking scrubs headers and bodies before it sends anything.
-- [ ] API rate limits and quotas are set per organization, with tests for the refusal.
+- [ ] Quotas are set per organization, with tests for the refusal.
 - [ ] A redaction test confirms that tokens and cookies never reach the log.
 - [ ] Alerts fire on the agreed service levels.

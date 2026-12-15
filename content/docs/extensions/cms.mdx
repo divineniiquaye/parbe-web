@@ -1,0 +1,49 @@
+---
+title: Content management
+description: "How to let people edit a Parbe project's public site, blog or help center without a deploy: content in the repository, a Git-based editor, or a headless CMS, with previews and safe publishing."
+---
+
+## What the template does today
+
+The public site is code. Its pages live in the web app, under `app/(site)`, and a change to the text is a pull
+request and a deploy. There is no CMS, no blog and no help center.
+
+## Options
+
+- **Content in the repository.** Markdown or MDX files next to the code, rendered by the web app. No new service, and
+  content is reviewed like code. It suits a team where the people who write can open a pull request.
+- **A Git-based editor**, such as Keystatic or TinaCMS. Editors get a form-based interface, and every save is still a
+  commit to the repository. Content stays in Git, with its history, and the site builds from it as before.
+- **A headless CMS**, such as Sanity, Contentful or Payload. Content lives in the CMS, editors publish without a
+  deploy, and the web app fetches content at build or request time. Payload runs inside a Next.js app and stores
+  content in PostgreSQL; Sanity and Contentful are hosted services.
+
+Choose the simplest one that lets the people who write publish without waiting for a developer.
+
+## Where to connect it
+
+- **The web app reads the content.** The admin app is for signed-in work, and product data stays in the API.
+- **Keep content apart from product data.** If the CMS uses PostgreSQL, give it its own database or schema, never the
+  `app` schema, and its own database role.
+- **Previews.** Next.js draft mode shows unpublished content to editors. Turn it on from a route that checks a preview
+  secret, and never cache a draft response.
+- **Publishing.** When the CMS publishes, it calls a route in the web app that verifies the request, then calls
+  `revalidatePath` or `revalidateTag` for the pages that changed. Verify it like any [inbound webhook](/docs/extensions/webhooks-and-jobs/).
+- **Images.** Add the CMS's image host to `images.remotePatterns` in the web app's `next.config.ts`, so `next/image`
+  serves and resizes them.
+
+## Rules
+
+- **Editors are not customers.** CMS accounts are separate from product accounts, with their own sign-in, ideally
+  through your company's single sign-on.
+- **Rich text is rendered safely.** Render structured content with components, and sanitize any HTML the CMS returns.
+- **Secrets stay on the server.** The CMS read token, the preview secret and the publish secret are environment
+  variables in the web app, never `NEXT_PUBLIC_` ones.
+- **Allow the hosts.** Add the CMS's API and image hosts to the Content Security Policy.
+
+## Checklist
+
+- [ ] The option is chosen by who writes and how often.
+- [ ] CMS content and accounts are kept apart from product data and accounts.
+- [ ] Draft mode is protected by a secret, and drafts are never cached.
+- [ ] The publish route verifies its caller before it revalidates.

@@ -1,0 +1,61 @@
+---
+title: Dependencies
+description: "How a Parbe project keeps its npm, Cargo and GitHub Actions dependencies current and checked: what the template already does, and how to add vulnerability and license checks in CI."
+---
+
+## What the template does today
+
+- **Locked installs.** `mise run install` runs `pnpm install --frozen-lockfile`, and Cargo builds from the committed
+  `Cargo.lock`. An install never picks a version the lockfile does not name.
+- **Pinned toolchains.** `mise.toml` pins Node, pnpm and Rust, so every machine and CI job uses the same versions.
+- **Dependabot updates.** `.github/dependabot.yml` checks npm in `frontend/`, Cargo in `backend/` and GitHub
+  Actions every week. Each update waits 14 days after its release, so a bad release is seldom picked up, and at most
+  two pull requests are open per ecosystem.
+- **Pinned actions.** Every GitHub Action in the workflows is pinned by its full commit SHA, with the tag in a
+  comment, and the workflows read no repository secrets.
+- **Overrides with reasons.** `frontend/pnpm-workspace.yaml` overrides a transitive version only with the Dependabot
+  alert it answers.
+
+## What is missing
+
+- **No vulnerability gate.** Nothing in CI fails a pull request because a dependency has a known vulnerability or an
+  unexpected license. Dependabot proposes updates on a schedule, but a vulnerable version can still be merged in between.
+- **Image tags.** `backend/Dockerfile.vercel` builds from `rust:1.99-bookworm` and runs on `debian:bookworm-slim`, by
+  tag. A tag can move to a different image; a digest cannot.
+
+## Add checks in CI
+
+- **Rust: cargo-deny.** [`cargo-deny`](https://github.com/EmbarkStudios/cargo-deny) checks `Cargo.lock` against the
+  RustSec advisory database, and checks licenses, duplicate crates and crate sources. Add a `deny.toml` in `backend/`
+  that lists the licenses you accept, and run `cargo deny check` in the backend workflow.
+- **JavaScript: pnpm audit.** `pnpm audit --audit-level high` fails when a dependency has a high or critical advisory.
+  Run it in the frontend workflow, and answer each finding with an update or a documented override.
+- **One scanner for both: OSV-Scanner.** [OSV-Scanner](https://github.com/google/osv-scanner) reads both lockfiles
+  and checks them against the OSV database, if you prefer one tool.
+- **Pull request review.** GitHub's dependency review action shows the vulnerabilities and licenses a pull request
+  adds, and can fail it.
+
+Add each tool to `mise.toml` with a pinned version, and run it as a mise task, so it works the same locally and in CI.
+
+## When an advisory arrives
+
+1. Check whether the vulnerable code is reachable from your code. Record the answer either way.
+2. Update the direct dependency if a fixed version exists. Otherwise add an override for the transitive one, with
+   the advisory in a comment, as the template does.
+3. If no fix exists and the code is not reachable, ignore the advisory in `deny.toml` or the audit configuration,
+   with the advisory id, the reason and a date to look again.
+
+## Rules
+
+- **The lockfile is the source of truth.** Never install without it in CI, and review lockfile changes in pull requests.
+- **New dependencies are a decision.** Before you add one, check its maintenance, its license and how many
+  dependencies it brings. Prefer the standard library or an existing dependency.
+- **Pin by digest.** Pin actions by commit SHA and container images by digest, not by tag.
+- **No install scripts you did not expect.** A new package that runs an install script needs a reason.
+
+## Checklist
+
+- [ ] `cargo deny check` runs in the backend workflow, with a `deny.toml` that lists accepted licenses.
+- [ ] `pnpm audit` or OSV-Scanner runs in the frontend workflow.
+- [ ] Every ignored advisory has an id, a reason and a date.
+- [ ] Container images are pinned by digest.

@@ -1,0 +1,178 @@
+---
+title: Mobile feature plan
+description: "A phased plan for adding native iOS and Android apps to a Parbe project with Expo and Uniwind, NitroUI or Exact, with the work and the exit check for each phase."
+---
+
+This plan adds a native app to a Parbe project in five phases. Each phase ends in something that runs on a device and
+can be reviewed as its own pull request. [Mobile apps](/docs/extensions/mobile/) compares the stacks and sets the
+rules; this page orders the work. Where a step depends on the stack, the tabs show each one. The [planner](/plan/)
+adds a short version of this plan to a requirements document when you choose **Native mobile app for iOS and Android**
+and a stack.
+
+## Before you start
+
+- **A reason for native.** The web app already works in a mobile browser. Build native for offline use, device APIs
+  such as the camera or notifications, or a store listing, and write down which one.
+- **A stack.** Choose [Expo with Uniwind](/docs/extensions/mobile/expo/), [NitroUI](/docs/extensions/mobile/nitro-ui/)
+  or [Exact](/docs/extensions/mobile/exact/), and record why.
+- **Accounts.** An Apple Developer account and a Google Play Console account, for signing and distribution.
+- **Machines.**
+
+<Tabs items={["Expo with Uniwind", "NitroUI", "Exact"]}>
+  <Tab value="Expo with Uniwind">
+    EAS Build builds iOS in the cloud, so a Mac is needed only to run the iOS Simulator locally.
+  </Tab>
+  <Tab value="NitroUI">
+    iOS builds need an Apple Silicon Mac with Xcode 27. Android builds run on a Mac, x86-64 Linux or x86-64 Windows.
+  </Tab>
+  <Tab value="Exact">
+    Bun 1.4.2 and Rust on every machine. iOS needs Xcode, and the Simulator needs macOS. Android needs JDK 17.0.16 or newer.
+  </Tab>
+</Tabs>
+
+## Phase 1: the app runs and signs in
+
+The aim is to prove the riskiest part, sign-in on a device, before any screen depends on it.
+
+<Tabs items={["Expo with Uniwind", "NitroUI", "Exact"]}>
+  <Tab value="Expo with Uniwind">
+    - Create the app with `bun create expo mobile` from the repository root.
+    - Add `@better-auth/expo`: the `expo()` plugin in `frontend/packages/auth/src/options.ts`, the app scheme in
+      `trustedOrigins`, and `expoClient` with `expo-secure-store` in the app.
+  </Tab>
+  <Tab value="NitroUI">
+    - Create the app with `bunx create-nitro-ui@0.6.1 mobile` from the repository root, and commit `ios/` and `android/`.
+    - Enable Better Auth's `bearer` plugin in `frontend/packages/auth/src/options.ts`.
+    - Add a Nitro native module for the Keychain and the Android Keystore, with `get`, `set` and `delete`.
+  </Tab>
+  <Tab value="Exact">
+    - Clone Exact, pin the commit, and create the app with `bun <exact>/scripts/exact.mjs new mobile`.
+    - Enable Better Auth's `bearer` plugin in `frontend/packages/auth/src/options.ts`.
+    - Confirm that Exact's secrets interface uses the Keychain and the Keystore, and keep the session token there.
+  </Tab>
+</Tabs>
+
+For every stack:
+
+- Pin Bun in `mise.toml`, and add `mobile:start`, `mobile:typecheck`, `mobile:ios` and `mobile:android` tasks.
+- Add a test in `frontend/packages/auth` that a native session can fetch `/api/auth/token`.
+- Build the sign-in screen: email, then the one-time code, then the stored session.
+- Record the native client exception in `docs/architecture.md`.
+
+**Exit check:** on a real iPhone and a real Android device, a person signs in with a code, closes the app, reopens it
+still signed in, and signs out. The session is revoked on the server.
+
+## Phase 2: styling and the brand
+
+<Tabs items={["Expo with Uniwind", "NitroUI", "Exact"]}>
+  <Tab value="Expo with Uniwind">
+    - Add Uniwind: `bun add uniwind tailwindcss`, `withUniwindConfig` as the outermost Metro wrapper, and `global.css`
+      imported in `app/_layout.tsx`.
+    - Copy the `@theme` tokens from `frontend/packages/brand/src/tokens.css` into `global.css`.
+  </Tab>
+  <Tab value="NitroUI">
+    - Add Uniwind: `bun add uniwind tailwindcss`, the `uniwind/nitro-ui` plugin in `app.json`, and `src/global.css`.
+    - Copy the `@theme` tokens from `frontend/packages/brand/src/tokens.css` into `src/global.css`.
+    - Check the alpha's gaps: no `focus:` or `disabled:` variants, and no right-to-left layout. Choose how a disabled
+      button looks without a variant.
+  </Tab>
+  <Tab value="Exact">
+    - Import the brand tokens into `app.forma`, and style views with CSS properties in `app.contract`.
+    - Start from the nearest pattern that `bun exact.mjs pattern` lists.
+  </Tab>
+</Tabs>
+
+For every stack:
+
+- Add a CI check that the app's copy of the brand tokens still matches `tokens.css`.
+- Bundle the brand fonts as app resources.
+- Build the shared pieces the screens need: buttons, fields, list rows, an empty state and an error state, all at
+  least 44 points high.
+
+**Exit check:** the sign-in screen uses the shared pieces and the brand tokens, in light and dark themes, on both platforms.
+
+## Phase 3: organizations and the API
+
+- Write `apiFetch`: a fresh access token, `X-Org-Id`, `credentials: "omit"`, one retry on `401`, and handling for
+  `403`, `429` with `Retry-After`, and the error envelope.
+- Build the organization picker from `GET /v1/me` and the memberships it returns.
+- Build one read screen and one write screen for your first feature, using the same `/v1` routes as the admin app.
+- Show what a role cannot do the way the admin app does; the API still enforces it.
+
+**Exit check:** a member of two organizations switches between them and sees only each one's data. A member without
+the role gets the `403` message, not a crash. Each write leaves one audit row.
+
+## Phase 4: the device
+
+Only the features your reason for native needs.
+
+<Tabs items={["Expo with Uniwind", "NitroUI", "Exact"]}>
+  <Tab value="Expo with Uniwind">
+    `expo-notifications` for push, `expo-camera` and `expo-image-picker` for the camera, `expo-document-picker` for
+    files, and Expo Router for deep links.
+  </Tab>
+  <Tab value="NitroUI">
+    A Nitro native module or an existing NitroUI package for each feature. Local drafts can go in `nitro-mmkv`, which
+    is unencrypted, so nothing secret.
+  </Tab>
+  <Tab value="Exact">
+    `@exact/push` for push, `@exact/camera` and `@exact/media-capture` for the camera, and `pick` with `storage.fs`
+    for files. Each needs its grant.
+  </Tab>
+</Tabs>
+
+For every stack:
+
+- Register push device tokens with a new `/v1` route, scoped to the person and the organization, as the
+  [notifications guide](/docs/extensions/notifications/) describes.
+- Upload files the way the [uploads guide](/docs/extensions/uploads/) describes. The template has no uploads yet, so
+  this depends on that extension.
+- Open links from email on the right screen, and fall back to the web app.
+
+**Exit check:** each device feature has a test for its permission being refused.
+
+## Phase 5: release
+
+<Tabs items={["Expo with Uniwind", "NitroUI", "Exact"]}>
+  <Tab value="Expo with Uniwind">
+    EAS Build signs and builds both platforms, and EAS Submit uploads them to the stores. EAS Update ships JavaScript
+    changes without a store review, so keep `/v1` routes backward compatible.
+  </Tab>
+  <Tab value="NitroUI">
+    Set the bundle identifier and team in Xcode, and release signing in Gradle. Build Android on Linux and iOS on a
+    macOS runner. Upgrade `nitro-ui-cli`, `nitro-ui-renderer` and `uniwind` together with `bun run nitro-ui upgrade`.
+  </Tab>
+  <Tab value="Exact">
+    Run `bun exact.mjs verify ios` and `bun exact.mjs verify android` in CI, and build releases with Exact's release
+    recipes. Upgrade the pinned Exact commit in its own pull request with `bun exact.mjs update`.
+  </Tab>
+</Tabs>
+
+For every stack:
+
+- Keep signing keys in the CI secret store or the build service, never in the repository.
+- Strip tokens and codes from crash reports.
+- Fill in the store listings, privacy labels and the data safety form, which must match what the app collects.
+
+**Exit check:** a tagged release produces signed builds for both stores from CI, without a developer's machine.
+
+## Decisions to record
+
+| Decision | Options | Default in this plan |
+| --- | --- | --- |
+| Stack | Expo with Uniwind, NitroUI or Exact | Expo with Uniwind |
+| How the app calls the API | Directly with an access token, or through a server route in a Next.js app | Directly, as the admin app's server does |
+| Where the session lives | The Keychain and the Keystore | The Keychain and the Keystore |
+| Offline | None, read cache, or offline writes with sync | None in the first release |
+| Organization switching | A picker, or one organization per install | A picker, as in the admin app |
+| Release cadence | With the web apps, or on its own | On its own, because store review adds days |
+
+## Risks
+
+- **Young dependencies.** NitroUI is at 0.x, and Exact has no versioned release. Pin versions or commits and keep
+  upgrades in their own pull requests.
+- **Origin checks.** Better Auth checks origins on some requests, and a native app sends none. Phase 1 tests this first.
+- **Shared addresses.** The API rate limits per client address, and a mobile network can put many people behind one.
+  Watch the `429` rate after launch.
+- **Two clients, one API.** A change to a `/v1` route now has two callers, one of which updates only through a store.
+  Keep routes backward compatible, or version them.

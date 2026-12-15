@@ -1,0 +1,71 @@
+---
+title: Notifications
+description: "How to tell people what happened in a Parbe project: in-app notifications, email and push, with preferences, organization scoping and delivery through the outbox."
+---
+
+## What the template does today
+
+Nothing notifies anyone. The template sends one-time codes by email through a hook, and records invitations without
+sending them. There is no notification table, no preference setting and no push.
+
+## Channels
+
+| Channel | Good for | Needs |
+| --- | --- | --- |
+| In-app | Everything worth knowing, read when the person next visits | A table and a list in the admin app |
+| Email | Things that need action, and digests | A provider; see [email](/docs/extensions/email/) |
+| Push | Things that are urgent, on a phone | A native app; see [mobile apps](/docs/extensions/mobile/) |
+| Chat tools | Team alerts, such as a Slack or Teams channel | An outbound webhook or an app per tool |
+
+Start with in-app. Every other channel is a copy of an in-app notification, sent according to the person's preferences.
+
+## The model
+
+Add a migration with two tables in the `app` schema:
+
+- **`notifications`:** `id`, `org_id`, `user_id`, a `kind`, a small JSON payload, `read_at` and `created_at`.
+  Every query filters by both `org_id` and `user_id`, because a notification belongs to one person in one organization.
+- **`notification_preferences`:** per person, per organization and per kind, which channels are on.
+
+Store ids in the payload, not copies of the data. The list shows the current title of a record, and a deleted record
+shows as removed rather than leaking its old content.
+
+## Delivery
+
+1. The feature that causes the event writes the notification rows in the same transaction as its own change, through
+   the [outbox](/docs/extensions/webhooks-and-jobs/).
+2. A worker reads the outbox, checks each person's preferences, and sends email or push.
+3. Each send records its result, so a failure can be retried and a duplicate skipped.
+
+For a daily digest, a [scheduled job](/docs/extensions/scheduled-jobs/) collects the unread notifications of each
+person and sends one email.
+
+## Push
+
+- A native app registers its push token with a `/v1` route, scoped to the person and the organization, and removes it
+  at sign-out.
+- Send through the platform services, Apple Push Notification service and Firebase Cloud Messaging, or through Expo's
+  push service when the app uses Expo or Exact.
+- Remove a token when the service reports it invalid.
+- Put no personal data in the push text beyond what the lock screen may show; open the app for the detail.
+
+## Live updates
+
+To show a new notification without a reload, see [realtime](/docs/extensions/realtime/). Polling the unread count
+every minute is a fine start.
+
+## Rules
+
+- **Check access when sending, not only when creating.** A person who left the organization gets nothing more from it.
+- **Respect preferences and law.** Transactional messages may be required; anything else needs the person's choice,
+  and marketing email needs consent.
+- **No secrets in notifications.** Never put a one-time code, a token or a password reset link in an in-app
+  notification or a push.
+- **Audit preference changes** like any other write.
+
+## Checklist
+
+- [ ] Notifications carry `org_id` and `user_id`, and every query filters by both.
+- [ ] Notifications are created in the same transaction as the event, through the outbox.
+- [ ] Each person can turn each kind and channel on or off.
+- [ ] Push tokens are removed at sign-out and when reported invalid.

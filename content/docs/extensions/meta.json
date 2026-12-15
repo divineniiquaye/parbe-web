@@ -2,18 +2,29 @@
   "title": "Extensions",
   "pages": [
     "index",
+    "---Communication---",
     "email",
     "sms",
+    "notifications",
+    "---Product---",
     "uploads",
     "ai",
     "payments",
+    "cms",
+    "analytics",
+    "realtime",
+    "search-and-data",
+    "localization-and-flags",
+    "---Integrations---",
     "webhooks-and-jobs",
+    "scheduled-jobs",
+    "---Enterprise---",
     "sso-and-scim",
     "audit-and-compliance",
-    "search-and-data",
+    "---Security and operations---",
+    "security",
     "observability-and-limits",
-    "localization-and-flags",
-    "mobile",
-    "mobile-plan"
+    "---Platforms---",
+    "mobile"
   ]
 }

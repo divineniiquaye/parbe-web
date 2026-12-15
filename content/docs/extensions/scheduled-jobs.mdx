@@ -1,0 +1,91 @@
+---
+title: Scheduled jobs
+description: "How to run work on a schedule in a Parbe project, such as cleanups, digests and reports: where the scheduler lives, how a run is authorized and locked, and how it stays organization-scoped and audited."
+---
+
+## What the template does today
+
+The template has no scheduler. Expired sessions are removed at sign-in, inside the auth options (`databaseHooks`),
+precisely because nothing runs on a timer. For work that a write causes, such as sending an email after an
+invitation, use the outbox in [webhooks and background jobs](/docs/extensions/webhooks-and-jobs/). This guide covers
+work that a clock causes.
+
+## What it is for
+
+- **Cleanups:** expired sessions, unverified accounts, old export files, data past its retention period.
+- **Digests:** a daily email of what changed in an organization.
+- **Reports:** a monthly usage summary, or an invoice run.
+- **Sync:** pulling changes from a system that offers no webhooks.
+
+## Options
+
+### Vercel Cron
+
+Vercel calls a path in a deployment on a schedule. Declare it in `vercel.json`:
+
+```json title="frontend/apps/admin/vercel.json"
+{
+  "crons": [{ "path": "/api/cron/purge-sessions", "schedule": "0 3 * * *" }]
+}
+```
+
+- Schedules are cron expressions in UTC.
+- On the Hobby plan, a job may run at most once a day, and may start any time within its hour.
+- Set a `CRON_SECRET` of at least 16 random characters. Vercel sends it as `Authorization: Bearer <secret>`, and the
+  route refuses any request without it.
+- The route runs as a normal function, with its time limit. Split long work into batches.
+
+### A worker binary next to the API
+
+Add a second binary to the Rust workspace, beside `parbe-api`, that runs the schedule with a crate such as
+`tokio-cron-scheduler`. It shares the `parbe` crate's services and repositories, so jobs follow the same rules as
+routes. It needs a host that keeps a process running, which serverless functions do not.
+
+### The database
+
+The `pg_cron` extension runs SQL on a schedule inside PostgreSQL. It suits pure SQL cleanups. It cannot call a
+provider or send an email, and it is not available on every managed PostgreSQL.
+
+### CI schedules
+
+A GitHub Actions workflow with a `schedule` trigger can call a protected endpoint. Runs can start late and are paused
+on inactive repositories, so use it only for work that can wait.
+
+## Writing a job
+
+```ts title="frontend/apps/admin/app/api/cron/purge-sessions/route.ts (a sketch)"
+export async function GET(request: Request) {
+  const secret = process.env.CRON_SECRET;
+  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
+    return new Response(null, { status: 401 });
+  }
+  await purgeExpiredSessions(); // in batches, idempotent
+  return new Response(null, { status: 204 });
+}
+```
+
+For a job that changes organization data, prefer the worker binary, which calls the `parbe` services directly, so
+the service layer and the audit log handle it like any other write. The API accepts only people's access tokens
+today, so a scheduler that calls `/v1` needs a new service credential with a narrow scope; design it deliberately
+rather than reusing a person's session.
+
+## Rules
+
+- **Authorize every run.** A scheduled route is a public URL. Refuse it without the secret, and keep the secret in
+  the environment.
+- **One run at a time.** Take a PostgreSQL advisory lock, `pg_try_advisory_lock`, at the start, and skip the run if
+  another holds it. Schedulers can start a job twice.
+- **Idempotent work.** A rerun after a failure must not send a second email or charge twice. Record what each run
+  has done, and skip it next time.
+- **Organization by organization.** Loop over organizations, and run each one's work with its `org_id`, so one
+  organization's failure does not stop the others and no query crosses organizations.
+- **Audit with a system actor.** A job that writes data records its audit rows with no user, which the audit log
+  shows as the system.
+- **Watch it.** Log the start, the end and the count of each run, and alert when a run fails or does not happen.
+
+## Checklist
+
+- [ ] Each scheduled route refuses requests without `CRON_SECRET`.
+- [ ] Each job takes a lock and is safe to run twice.
+- [ ] Jobs that change organization data run per organization and write audit rows.
+- [ ] A missed or failed run raises an alert.

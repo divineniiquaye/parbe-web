@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { test } from "node:test";
 
 import { absoluteUrl, site } from "../site.ts";
@@ -6,6 +7,10 @@ import {
   buildFeatures,
   buildRequirements,
   EMPTY_PLAN,
+  FEATURE_GROUPS,
+  groupedBuildFeatures,
+  MOBILE_STACKS,
+  type MobileStackId,
   planFileName,
   type PlanInput,
   validatePlan,
@@ -109,16 +114,73 @@ test("the download file name is a slug of the project name", () => {
   assert.equal(planFileName("   "), "project-requirements-project.md");
 });
 
-test("a mobile app adds its section, its plan link and the alpha warning", () => {
-  const { markdown, warnings } = buildRequirements({ ...COMPLETE, features: ["mobile"] });
-  assert.match(markdown, /## Mobile app/);
-  assert.ok(markdown.includes(`Guide: ${absoluteUrl("/docs/extensions/mobile/")}`));
-  assert.ok(markdown.includes(`Plan: ${absoluteUrl("/docs/extensions/mobile-plan/")}`));
-  assert.ok(warnings.some((warning) => warning.includes("NitroUI")));
+test("every guide the planner links to is a page in the docs", () => {
+  for (const feature of buildFeatures()) {
+    const slug = feature.guide!.replace(/^\/docs\//, "").replace(/\/$/, "");
+    const page = new URL(`../../content/docs/${slug}.mdx`, import.meta.url);
+    const index = new URL(`../../content/docs/${slug}/index.mdx`, import.meta.url);
+    assert.ok(
+      existsSync(page) || existsSync(index),
+      `${feature.id} links to a missing page: ${feature.guide}`,
+    );
+  }
 });
 
-test("without a mobile app there is no mobile section or warning", () => {
-  const { markdown, warnings } = buildRequirements(COMPLETE);
+test("every build feature sits in exactly one group, in catalogue order", () => {
+  const grouped = groupedBuildFeatures().flatMap((group) =>
+    group.features.map((feature) => feature.id),
+  );
+  assert.equal(new Set(grouped).size, grouped.length);
+  assert.deepEqual(
+    grouped.toSorted(),
+    buildFeatures()
+      .map((feature) => feature.id)
+      .toSorted(),
+  );
+  for (const group of groupedBuildFeatures()) {
+    assert.equal(group.label, FEATURE_GROUPS[group.id]);
+  }
+});
+
+test("a mobile app adds its section, its stack guide and the plan", () => {
+  const { markdown } = buildRequirements({ ...COMPLETE, features: ["mobile"] });
+  assert.match(markdown, /## Mobile app/);
+  assert.ok(markdown.includes(`Guide: ${absoluteUrl("/docs/extensions/mobile/")}`));
+  assert.ok(markdown.includes(`Stack guide: ${absoluteUrl("/docs/extensions/mobile/expo/")}`));
+  assert.ok(markdown.includes(`Plan: ${absoluteUrl("/docs/extensions/mobile/plan/")}`));
+});
+
+test("each mobile stack writes its own section and warning", () => {
+  const expected: Record<MobileStackId, { stack: RegExp; warning?: RegExp }> = {
+    expo: { stack: /Stack: Expo with Uniwind/ },
+    "nitro-ui": { stack: /Stack: NitroUI 0\.6/, warning: /NitroUI is at version 0\.6/ },
+    exact: {
+      stack: /Stack: Exact, from a pinned commit/,
+      warning: /Exact has no versioned release/,
+    },
+  };
+  for (const stack of Object.keys(MOBILE_STACKS) as MobileStackId[]) {
+    const { markdown, warnings } = buildRequirements({
+      ...COMPLETE,
+      features: ["mobile"],
+      mobileStack: stack,
+    });
+    assert.match(markdown, expected[stack].stack);
+    assert.ok(
+      markdown.includes(`Stack guide: ${absoluteUrl(`/docs/extensions/mobile/${stack}/`)}`),
+    );
+    const mobileWarnings = warnings.filter((warning) => /NitroUI|Exact/.test(warning));
+    if (expected[stack].warning) {
+      assert.equal(mobileWarnings.length, 1);
+      assert.match(mobileWarnings[0]!, expected[stack].warning!);
+    } else {
+      assert.equal(mobileWarnings.length, 0);
+    }
+  }
+});
+
+test("a mobile stack chosen without the mobile feature changes nothing", () => {
+  const { markdown, warnings } = buildRequirements({ ...COMPLETE, mobileStack: "exact" });
   assert.doesNotMatch(markdown, /## Mobile app/);
-  assert.ok(!warnings.some((warning) => warning.includes("NitroUI")));
+  assert.ok(!warnings.some((warning) => /NitroUI|Exact/.test(warning)));
 });

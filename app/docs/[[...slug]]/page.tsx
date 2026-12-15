@@ -1,3 +1,4 @@
+import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import defaultMdxComponents, { createRelativeLink } from "fumadocs-ui/mdx";
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/page";
 import type { Metadata } from "next";
@@ -25,7 +26,9 @@ export default async function DocPage(props: PageProps<"/docs/[[...slug]]">) {
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <DocsBody>
-        <MDX components={{ ...defaultMdxComponents, a: createRelativeLink(source, page) }} />
+        <MDX
+          components={{ ...defaultMdxComponents, Tab, Tabs, a: createRelativeLink(source, page) }}
+        />
       </DocsBody>
     </DocsPage>
   );
