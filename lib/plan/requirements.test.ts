@@ -108,3 +108,17 @@ test("the download file name is a slug of the project name", () => {
   assert.equal(planFileName("Acme Ops!"), "project-requirements-acme-ops.md");
   assert.equal(planFileName("   "), "project-requirements-project.md");
 });
+
+test("a mobile app adds its section, its plan link and the alpha warning", () => {
+  const { markdown, warnings } = buildRequirements({ ...COMPLETE, features: ["mobile"] });
+  assert.match(markdown, /## Mobile app/);
+  assert.ok(markdown.includes(`Guide: ${absoluteUrl("/docs/extensions/mobile/")}`));
+  assert.ok(markdown.includes(`Plan: ${absoluteUrl("/docs/extensions/mobile-plan/")}`));
+  assert.ok(warnings.some((warning) => warning.includes("NitroUI")));
+});
+
+test("without a mobile app there is no mobile section or warning", () => {
+  const { markdown, warnings } = buildRequirements(COMPLETE);
+  assert.doesNotMatch(markdown, /## Mobile app/);
+  assert.ok(!warnings.some((warning) => warning.includes("NitroUI")));
+});

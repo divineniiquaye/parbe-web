@@ -189,6 +189,13 @@ export const FEATURES: readonly Feature[] = [
     guide: "/docs/extensions/localization-and-flags/",
   },
   {
+    id: "mobile",
+    label: "Native mobile app for iOS and Android",
+    coverage: "build",
+    note: "Not in the template. The guide plans one built with NitroUI and styled with Uniwind.",
+    guide: "/docs/extensions/mobile/",
+  },
+  {
     id: "realtime",
     label: "Live updates",
     coverage: "build",
@@ -327,6 +334,13 @@ export function collectWarnings(input: PlanInput): string[] {
     );
   }
 
+  if (input.features.includes("mobile")) {
+    warnings.push(
+      "NitroUI is at version 0.6 and its Uniwind styling is in alpha, so expect breaking changes " +
+        "between releases. iOS builds need an Apple Silicon Mac with Xcode.",
+    );
+  }
+
   if (input.compliance.length === 0) {
     warnings.push(
       "Compliance is not answered. Choose the frameworks that apply, or None identified yet.",
@@ -455,6 +469,20 @@ export function buildRequirements(input: PlanInput, options: { today?: string } 
     bullets(integrations);
   } else {
     out.push("None identified yet.");
+  }
+
+  if (input.features.includes("mobile")) {
+    heading("Mobile app");
+    bullets([
+      "Platforms: iOS and Android, from one NitroUI app in its own `mobile/` folder.",
+      "Styling: Uniwind, with the brand tokens copied from `packages/brand` into the app's CSS entry.",
+      "Sign-in: the same email one-time code as the admin app, with a bearer session instead of a cookie. " +
+        "The session token is kept in the Keychain or the Android Keystore, never in plain storage.",
+      "API calls: the app sends a 15-minute access token from Better Auth to the Rust API, with `X-Org-Id`. " +
+        "Roles still come from the membership.",
+      "Decide: which screens ship first, whether the app works offline, and how a release is signed and published.",
+    ]);
+    out.push("", `Plan: ${absoluteUrl("/docs/extensions/mobile-plan/")}`);
   }
 
   heading("Compliance and security");

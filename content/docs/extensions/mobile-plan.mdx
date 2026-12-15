@@ -1,0 +1,101 @@
+---
+title: Mobile feature plan
+description: "A phased plan for adding native iOS and Android apps to a Parbe project with NitroUI and Uniwind, with the work, the decisions and the exit check for each phase."
+---
+
+This plan adds a native app to a Parbe project in five phases. Each phase ends in something that runs on a device and
+can be reviewed as its own pull request. The [mobile guide](/docs/extensions/mobile/) explains the stack and the rules;
+this page orders the work. The [planner](/plan/) adds a short version of it to a requirements document when you choose
+**Native mobile app for iOS and Android**.
+
+## Before you start
+
+- **A reason for native.** The web app already works in a mobile browser. Build native for offline use, device APIs
+  such as the camera or notifications, or a store listing, and write down which one.
+- **Machines.** iOS builds need an Apple Silicon Mac with Xcode 27. Android builds run on a Mac, x86-64 Linux or
+  x86-64 Windows.
+- **Accounts.** An Apple Developer account and a Google Play Console account, for signing and distribution.
+- **Versions.** Pick a NitroUI 0.6.x release and the Uniwind release that supports it, and pin both. NitroUI support
+  in Uniwind is in alpha.
+
+## Phase 1: the app runs and signs in
+
+The aim is to prove the riskiest part, sign-in on a device, before any screen depends on it.
+
+- Create the app with `bunx create-nitro-ui@latest` into `mobile/`, and commit `ios/` and `android/`.
+- Add Bun to `mise.toml`, and `mobile:start`, `mobile:typecheck`, `mobile:ios` and `mobile:android` tasks.
+- Enable Better Auth's `bearer` plugin in `frontend/packages/auth/src/options.ts`, with a test that a bearer session
+  can fetch `/api/auth/token`.
+- Add a Nitro native module for the Keychain and the Android Keystore, with `get`, `set` and `delete`.
+- Build the sign-in screen: email, then the one-time code, then the stored session.
+- Record the native client exception in `docs/architecture.md`.
+
+**Exit check:** on a real iPhone and a real Android device, a person signs in with a code, closes the app, reopens it
+still signed in, and signs out. The session is revoked on the server.
+
+## Phase 2: styling and the brand
+
+- Add Uniwind: `bun add uniwind tailwindcss`, the `uniwind/nitro-ui` plugin in `app.json`, and `src/global.css`.
+- Copy the `@theme` tokens from `frontend/packages/brand/src/tokens.css`, and add a CI check that the copy matches.
+- Bundle the brand fonts as app resources.
+- Build the shared pieces the screens need: buttons, fields, list rows, an empty state and an error state, all at
+  least 44 points high.
+- Check the known gaps: no `focus:` or `disabled:` variants, and no right-to-left layout. Choose how a disabled
+  button looks without a variant.
+
+**Exit check:** the sign-in screen uses the shared pieces and the brand tokens, in light and dark themes, on both platforms.
+
+## Phase 3: organizations and the API
+
+- Write `apiFetch`: a fresh access token, `X-Org-Id`, `credentials: "omit"`, one retry on `401`, and handling for
+  `403`, `429` with `Retry-After`, and the error envelope.
+- Build the organization picker from `GET /v1/me` and the memberships it returns.
+- Build one read screen and one write screen for your first feature, using the same `/v1` routes as the admin app.
+- Show what a role cannot do the way the admin app does; the API still enforces it.
+
+**Exit check:** a member of two organizations switches between them and sees only each one's data. A member without
+the role gets the `403` message, not a crash. Each write leaves one audit row.
+
+## Phase 4: the device
+
+Only the features your reason for native needs. Each one is a Nitro native module or an existing NitroUI package.
+
+- Local drafts in `nitro-mmkv`, which is unencrypted, so nothing secret.
+- Push notifications: register a device token with a new `/v1` route, scoped to the person and the organization.
+- Camera or files: upload with the same approach as the web app, from the
+  [uploads guide](/docs/extensions/uploads/). The template has no uploads yet, so this depends on that extension.
+- Deep links from email: open the app on the right screen, and fall back to the web app.
+
+**Exit check:** each device feature has a test for its permission being refused.
+
+## Phase 5: release
+
+- Signing: set the bundle identifier and team in Xcode, and the application ID and release signing in Gradle. Keep
+  signing keys in the CI secret store, never in the repository.
+- CI: a type check on every pull request, an Android release build on Linux, and an iOS release build on a macOS runner.
+- Crash reports: upload the release source map NitroUI writes for each build, and strip tokens and codes from reports.
+- Store listings, privacy labels and the data safety form, which must match what the app collects.
+- An upgrade routine: update `nitro-ui-cli`, `nitro-ui-renderer` and `uniwind` together, run `bun run nitro-ui
+  upgrade`, and commit the native changes with the revision file.
+
+**Exit check:** a tagged release produces signed builds for both stores from CI, without a developer's machine.
+
+## Decisions to record
+
+| Decision | Options | Default in this plan |
+| --- | --- | --- |
+| How the app calls the API | Directly with an access token, or through a server route in a Next.js app | Directly, as the admin app's server does |
+| Where the session lives | Keychain and Keystore, or encrypted MMKV | Keychain and Keystore |
+| Offline | None, read cache, or offline writes with sync | None in the first release |
+| Organization switching | A picker, or one organization per install | A picker, as in the admin app |
+| Release cadence | With the web apps, or on its own | On its own, because store review adds days |
+
+## Risks
+
+- **Alpha dependencies.** NitroUI 0.x and Uniwind's NitroUI support can change between minor releases. Pin
+  versions and keep upgrades in their own pull requests.
+- **Origin checks.** Better Auth checks origins on some requests, and a native app sends none. Phase 1 tests this first.
+- **Shared addresses.** The API rate limits per client address, and a mobile network can put many people behind one.
+  Watch the `429` rate after launch.
+- **Two clients, one API.** A change to a `/v1` route now has two callers, one of which updates only through a store.
+  Keep routes backward compatible, or version them.
