@@ -6,6 +6,7 @@ import { button, tag } from "@/components/ui";
 import { site } from "@/lib/site";
 
 // Light and dark sections alternate, as DESIGN.md describes. Every section is a flat colour.
+// Motion (DESIGN.md "Motion"): the hero enters on load; cards and lists reveal as they scroll into view.
 
 const capabilities = [
   {
@@ -70,18 +71,21 @@ export default function HomePage() {
       <main id="main">
         <section aria-labelledby="hero-title" className="bg-aubergine text-paper-white">
           <div className="mx-auto flex max-w-[1200px] flex-col items-center gap-10 px-6 py-28 text-center md:px-8 md:py-36">
-            <span className="rounded-pill bg-mint-signal px-4 py-2 text-caption text-obsidian">
+            <span className="enter rounded-pill bg-mint-signal px-4 py-2 text-caption text-obsidian">
               MIT licensed · production boilerplate
             </span>
-            <h1 id="hero-title" className="max-w-5xl text-[3.25rem] leading-[1.02] md:text-display">
+            <h1
+              id="hero-title"
+              className="enter delay-1 max-w-5xl text-[3.25rem] leading-[1.02] md:text-display"
+            >
               Production structure before the first feature.
             </h1>
-            <p className="max-w-2xl text-subheading">
+            <p className="enter delay-1 max-w-2xl text-subheading">
               Parbe is an enterprise boilerplate: a Rust API, two Next.js apps, identity,
               organizations, roles, an audit log and the rules to run them. It is neutral enough for
               any kind of product.
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="enter delay-2 flex flex-wrap items-center justify-center gap-3">
               <a
                 href={site.templateGenerator}
                 target="_blank"
@@ -107,7 +111,7 @@ export default function HomePage() {
             <p className="text-caption text-obsidian">What the template includes</p>
             <h2
               id="included-title"
-              className="mt-4 max-w-3xl text-[2.5rem] leading-[1.1] text-aubergine md:text-heading-lg"
+              className="reveal mt-4 max-w-3xl text-[2.5rem] leading-[1.1] text-aubergine md:text-heading-lg"
             >
               Everything a multi-user product needs before its first screen.
             </h2>
@@ -115,7 +119,7 @@ export default function HomePage() {
               {capabilities.map((item) => (
                 <li
                   key={item.title}
-                  className="flex flex-col gap-4 rounded-card border border-ash bg-paper-white p-6 md:p-12"
+                  className="reveal flex flex-col gap-4 rounded-card border border-ash bg-paper-white p-6 md:p-12"
                 >
                   <h3 className="text-heading-sm text-aubergine">{item.title}</h3>
                   <p className="text-body-sm text-obsidian">{item.body}</p>
@@ -130,7 +134,7 @@ export default function HomePage() {
             <p className="text-caption text-obsidian">How it works</p>
             <h2
               id="steps-title"
-              className="mt-4 max-w-3xl text-[2.5rem] leading-[1.1] text-aubergine md:text-heading-lg"
+              className="reveal mt-4 max-w-3xl text-[2.5rem] leading-[1.1] text-aubergine md:text-heading-lg"
             >
               From template to first feature in three steps.
             </h2>
@@ -138,7 +142,7 @@ export default function HomePage() {
               {steps.map((step, index) => (
                 <li
                   key={step.title}
-                  className="flex flex-col gap-4 rounded-card border border-ash bg-bone p-6 md:p-12"
+                  className="reveal flex flex-col gap-4 rounded-card border border-ash bg-bone p-6 md:p-12"
                 >
                   <span className="text-caption text-obsidian">Step {index + 1}</span>
                   <h3 className="text-heading-sm text-aubergine">{step.title}</h3>
@@ -154,17 +158,17 @@ export default function HomePage() {
             <p className="text-caption text-obsidian">Extensions</p>
             <h2
               id="extensions-title"
-              className="mt-4 max-w-3xl text-[2.5rem] leading-[1.1] text-aubergine md:text-heading-lg"
+              className="reveal mt-4 max-w-3xl text-[2.5rem] leading-[1.1] text-aubergine md:text-heading-lg"
             >
               The capabilities most platforms add next.
             </h2>
-            <p className="mt-6 max-w-2xl text-subheading text-obsidian">
+            <p className="reveal mt-6 max-w-2xl text-subheading text-obsidian">
               The template does not ship these. Each guide names the extension point in the code,
               the options, and the rules that keep organization data safe.
             </p>
             <ul className="mt-12 flex flex-wrap gap-3">
               {extensions.map((item) => (
-                <li key={item.href}>
+                <li key={item.href} className="reveal">
                   <Link href={item.href} className={tag}>
                     {item.label}
                   </Link>
@@ -178,15 +182,15 @@ export default function HomePage() {
           <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-6 py-24 md:px-8">
             <h2
               id="plan-title"
-              className="max-w-3xl text-[2.5rem] leading-[1.1] md:text-heading-lg"
+              className="reveal max-w-3xl text-[2.5rem] leading-[1.1] md:text-heading-lg"
             >
               Know what to build before you build it.
             </h2>
-            <p className="max-w-2xl text-subheading">
+            <p className="reveal max-w-2xl text-subheading">
               Answer a few questions about the product. The planner writes a requirements document
               you can keep in your new repository.
             </p>
-            <div className="flex flex-wrap gap-3">
+            <div className="reveal flex flex-wrap gap-3">
               <Link href="/plan/" className={button.primary}>
                 Open the planner
               </Link>

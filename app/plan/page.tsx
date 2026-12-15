@@ -16,11 +16,11 @@ export default function PlanPage() {
       <SiteHeader />
       <main id="main" className="mx-auto max-w-[1200px] px-6 pb-24 pt-16 md:px-8">
         <header className="flex max-w-3xl flex-col gap-6">
-          <p className="text-caption text-obsidian">Plan mode</p>
-          <h1 className="text-[2.5rem] leading-[1.1] text-aubergine md:text-heading-lg">
+          <p className="enter text-caption text-obsidian">Plan mode</p>
+          <h1 className="enter delay-1 text-[2.5rem] leading-[1.1] text-aubergine md:text-heading-lg">
             Plan the project before you use the template.
           </h1>
-          <p className="text-subheading text-obsidian">
+          <p className="enter delay-2 text-subheading text-obsidian">
             Answer a few questions. The planner writes a requirements document that names what the
             template covers, what you still need to build, and the rules that apply. Keep the
             document in your new repository and build from it.
