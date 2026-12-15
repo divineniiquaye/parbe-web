@@ -44,6 +44,7 @@ const groups: readonly Group[] = [
       { href: "/docs/extensions/uploads/", label: "File uploads" },
       { href: "/docs/extensions/webhooks-and-jobs/", label: "Webhooks and jobs" },
       { href: "/docs/extensions/sso-and-scim/", label: "SSO and SCIM" },
+      { href: "/docs/extensions/mobile/", label: "Mobile apps" },
     ],
   },
 ];

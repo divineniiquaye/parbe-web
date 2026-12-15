@@ -21,15 +21,15 @@ export default function PlanPage() {
       <main id="main" className="-mt-[78px] md:-mt-[88px]">
         <header className="bg-bone">
           <div className="mx-auto flex max-w-[1200px] flex-col items-center gap-6 px-6 pb-20 pt-40 text-center md:px-8 md:pb-24 md:pt-48">
-            <span className={`enter ${badge}`}>Runs in your browser · nothing is sent</span>
+            <span className={badge}>Runs in your browser · nothing is sent</span>
             <h1
               aria-label="Plan your project before you build it."
-              className="enter delay-1 max-w-4xl text-[2.75rem] leading-[1.05] tracking-[-1.1px] text-aubergine md:text-heading-lg"
+              className="max-w-4xl text-[2.75rem] leading-[1.05] tracking-[-1.1px] text-aubergine md:text-heading-lg"
             >
               Plan y<MarkLetter />
               ur project before you build it.
             </h1>
-            <p className="enter delay-2 max-w-2xl text-subheading text-obsidian">
+            <p className="max-w-2xl text-subheading text-obsidian">
               Answer a few questions. The planner writes a requirements document that names what the
               template covers, what you still need to build, and the rules that apply. Keep the
               document in your new repository and build from it.

@@ -66,8 +66,8 @@
 
   /* Motion. DESIGN.md "Motion" says where each one applies. */
   --ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --duration-enter: 720ms;
   --duration-step: 360ms;
+  --duration-logo: 640ms;
 
   /* The docs keep the palette. Muted text is obsidian at 70 percent, which passes 4.5:1 on paper. */
   --color-fd-background: #fdfcfe;
@@ -115,9 +115,8 @@
 }
 
 /*
- * Motion, from DESIGN.md "Motion". Only opacity and transform move. Content is visible without script:
- * an animation starts from the first frame and never hides a section on its own. The one exception is the
- * fallback below, which runs only after the page has loaded its script and only where scroll timelines are missing.
+ * Motion, from DESIGN.md "Motion". The page itself does not move: no entrance, no scroll reveal. The Parbe logo is the
+ * one animated element. Two small functional movements stay: a menu dropping from its button and a planner step arriving.
  */
 @keyframes rise {
   from {
@@ -128,33 +127,6 @@
     opacity: 1;
     transform: none;
   }
-}
-
-@keyframes grow {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-/* Entrance on load, for the hero and page heads. Stagger with delay-1 to delay-3. */
-.enter {
-  animation: rise var(--duration-enter) var(--ease-standard) both;
-  animation-delay: var(--enter-delay, 0ms);
-}
-
-.delay-1 {
-  --enter-delay: 80ms;
-}
-
-.delay-2 {
-  --enter-delay: 160ms;
-}
-
-.delay-3 {
-  --enter-delay: 240ms;
 }
 
 /* A navigation menu opening: a short drop, so the panel reads as coming from its button. */
@@ -179,109 +151,74 @@
 }
 
 /*
- * Scroll reveal: an item unrolls from its top edge as it enters, like a sheet turned down onto the page.
- * It hinges on the top edge, so the bottom swings in toward the reader while it fades up.
+ * The logo (components/logo.tsx). On load the disc settles in with a small overshoot and the seam turns from upright
+ * to level, then opens to its full width. On hover or keyboard focus of a link around it, the seam blinks: it narrows
+ * to a line and opens again. The load plays once per mount; the blink plays on each hover and never loops.
  */
-@keyframes unroll {
-  from {
+@keyframes mark-settle {
+  0% {
     opacity: 0;
-    transform: perspective(1000px) rotateX(-38deg) translate3d(0, 16px, 0);
+    transform: scale(0.6) rotate(-90deg);
   }
-  to {
+  60% {
     opacity: 1;
-    transform: perspective(1000px) rotateX(0deg) translate3d(0, 0, 0);
+    transform: scale(1.08) rotate(6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
   }
 }
 
-/*
- * Pages: each home-page band is a sheet laid over the one before. It overlaps the previous band and has rounded
- * top corners, so the stack shows. As a band leaves through the top of the screen it tips back from its top edge
- * and shrinks a little, so the next sheet rolls over it.
- */
-@keyframes page-away {
+@keyframes seam-open {
+  from {
+    transform: scaleX(0.2);
+  }
   to {
-    transform: perspective(1600px) rotateX(9deg) scale(0.93);
-    filter: brightness(0.82);
+    transform: scaleX(1);
   }
 }
 
-.page {
-  position: relative;
-}
-
-.page + .page {
-  margin-top: -40px;
-  border-radius: 40px 40px 0 0;
-}
-
-@supports (animation-timeline: view()) {
-  .reveal {
-    transform-origin: 50% 0%;
-    animation: unroll linear both;
-    animation-timeline: view();
-    animation-range: entry 0% entry 65%;
+@keyframes seam-blink {
+  0%,
+  100% {
+    transform: scaleY(1);
   }
-
-  .page {
-    transform-origin: 50% 100%;
-    animation: page-away linear both;
-    animation-timeline: view();
-    animation-range: exit 0% exit 100%;
+  40% {
+    transform: scaleY(0.15) scaleX(1.12);
   }
 }
 
-/* Fallback for browsers without scroll timelines. RevealFallback adds .reveal-fallback and then .in. */
-html.reveal-fallback .reveal {
-  opacity: 0;
-  transform: perspective(1000px) rotateX(-38deg) translate3d(0, 16px, 0);
-  transform-origin: 50% 0%;
-  transition:
-    opacity var(--duration-enter) var(--ease-standard),
-    transform var(--duration-enter) var(--ease-standard);
+.logo-mark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mark-settle var(--duration-logo) var(--ease-standard) both;
 }
 
-html.reveal-fallback .reveal.in {
-  opacity: 1;
-  transform: none;
+.logo-seam-track {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: seam-open 420ms var(--ease-standard) 260ms both;
 }
 
-/* Reading progress along the top edge. Decorative, so it is hidden from assistive technology. */
-.scroll-progress {
-  position: fixed;
-  inset: 0 0 auto 0;
-  z-index: 50;
-  height: 3px;
-  background: var(--color-periwinkle);
-  transform-origin: 0 50%;
-  transform: scaleX(0);
-  pointer-events: none;
+.logo-seam {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
-@supports (animation-timeline: scroll()) {
-  .scroll-progress {
-    animation: grow linear both;
-    animation-timeline: scroll(root block);
-  }
+a:hover .logo-seam,
+a:focus-visible .logo-seam {
+  animation: seam-blink 420ms var(--ease-standard);
 }
 
-/* Reduced motion: no entrance, reveal or progress animation. The content is shown in its final state. */
+/* Reduced motion: nothing moves. Each element is shown in its final state. */
 @media (prefers-reduced-motion: reduce) {
-  .enter,
   .enter-step,
-  .reveal,
-  .page,
-  .menu-panel:not([hidden]) {
+  .menu-panel:not([hidden]),
+  .logo-mark,
+  .logo-seam-track,
+  .logo-seam {
     animation: none !important;
-  }
-
-  html.reveal-fallback .reveal {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
-
-  .scroll-progress {
-    display: none;
   }
 }
 

@@ -56,10 +56,6 @@ Ratios are WCAG 2.x contrast ratios, computed for the exact pairs below.
 | obsidian on ash | 13.9 | Secondary button and tag text |
 | obsidian at 70% on paper white (`#605f60`) | 6.2 | Muted text in the docs |
 | dusk on paper white | 6.3 | File name on the plan sketch |
-| paper white on the window surface (`#463b63`) | 9.9 | Repository window text in the hero |
-| paper white at 80% on the window surface | 7.0 | Window title and caption |
-| paper white at 70% on the window surface | 5.8 | Notes in the repository tree |
-| ghost lavender on the window surface | 7.9 | Top-level folders in the repository tree |
 
 Pairs that fail and must not be used for text or for a shape that carries meaning:
 
@@ -117,23 +113,18 @@ Line height falls to 1.0 to 1.1 at 64px and above. Body text stays at 1.4, and n
 The system is flat. The only shadow is the glow on the primary action: `0px 0px 4px 0px rgb(226 223 254)`, the
 `shadow-glow` token. Cards and panels separate by border and padding. There are no gradients, no patterns and no background images.
 
-The one layered surface is the repository window in the dark hero: paper white at 5% over aubergine (`#463b63`), with a
-paper white border at 15%. Depth elsewhere comes from the page stack in [Motion](#motion), not from shadows.
-
 ## Imagery
 
 No photography, no screenshots and no abstract graphics. Type carries the page. The mark is the only recurring drawn
 element, and it appears inline within headlines.
 
-Two drawings show real content, and nothing else is drawn:
+One drawing shows real content, and nothing else is drawn:
 
-- **Repository window** (`components/repo-window.tsx`): the template's folders and three of its rules, in the dark hero.
-  Every path in it exists in the template repository, so update it when the layout changes.
 - **Plan sketch** (in `app/page.tsx`): a sheet with the section headings the planner really writes and grey lines for the
   text, on a periwinkle sheet set behind it. It is an illustration, hidden from assistive technology.
 
 Icons are lucide line icons at 20px, stroke 1.75, aubergine on a 48px ghost lavender circle (the icon chip). They mark
-capability cards and extension links, and they are hidden from assistive technology because the text beside them says the same.
+capability cards, and they are hidden from assistive technology because the text beside them says the same.
 
 ## Components
 
@@ -158,14 +149,12 @@ The class strings live in `components/ui.ts`; the components are named below.
   link or a lead paragraph below. The plan page head is a light hero.
 - **Dusk panel:** the tonal bridge between light and dark: paper-white text on dusk with one hero action, beside the plan
   sketch from two columns up.
-- **Logo lockup** (`logo.tsx`): the round mark and the word Parbe in aubergine.
+- **Logo lockup** (`logo.tsx`): the round mark and the word Parbe in aubergine. The mark is animated; see [Motion](#motion).
 - **Success badge** (`badge`): mint signal, 8px 16px padding at 13px, obsidian text.
 - **Card surface** (`card`): paper white, 24px radius, 1px ash border, 48px padding from `md` up. Title at 30px, body at
   16px weight 400. A capability card starts with an icon chip; its border turns periwinkle on hover.
 - **Section head:** the eyebrow and heading on the left and the section's see more link on the right, aligned to the
   heading's last line. On small screens the link sits below the heading.
-- **Extension link card:** a 24px radius paper-white card with an icon chip, the name, and a small diagonal arrow that
-  moves up and right on hover.
 - **Planner:** the steps are bone pills with a numbered paper-white dot; the current step is aubergine with a periwinkle
   dot. From `lg` up the steps stay in view while the form scrolls. The form sits on a card, and status messages appear
   between Back and Next, where the reader acted.
@@ -193,43 +182,37 @@ The reference replaces a vowel in a display headline with its mascot. The site d
 
 ## Motion
 
-The reference supplied for this project has no motion guidance. The motion below is a decision of this site. It is written
-here so that it can be reviewed like any other visual rule.
+The reference supplied for this project has no motion guidance, and the pages follow it: they do not move. There is no
+entrance animation, no scroll reveal and no scroll-linked effect. The Parbe logo is the one animated element, so the
+brand carries the motion and the content stays still. This was decided on 15 December 2026, after a scroll reveal and a
+rolling page stack were tried and removed.
 
 Principles:
 
-- Motion shows order and arrival. It does not decorate.
-- Content is visible without script, and an animation starts from its first frame. Nothing waits on an animation to be read.
-- Only opacity and transform animate, plus brightness on a page leaving the stack. Nothing animates layout, so nothing
-  shifts while it moves.
+- Content never moves to be read. Nothing waits on an animation, and nothing animates layout.
+- Only opacity and transform animate.
 - Reduced motion turns every animation off, and each element is shown in its final state.
 
 Tokens, in `app/global.css`:
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--ease-standard` | `cubic-bezier(0.2, 0.7, 0.2, 1)` | Every entrance and reveal |
-| `--duration-enter` | 720ms | Hero entrance and scroll reveals |
+| `--ease-standard` | `cubic-bezier(0.2, 0.7, 0.2, 1)` | The logo, the menu drop and the planner step |
+| `--duration-logo` | 640ms | The logo settling in |
 | `--duration-step` | 360ms | A planner step arriving |
 | Menu drop | 160ms | A navigation menu opening |
-| Colour transition | 150ms | Buttons, navigation and tags (`components/ui.ts`) |
+| Colour transition | 150ms | Buttons, navigation and cards (`components/ui.ts`) |
 
 Patterns:
 
 | Pattern | Where | How it works |
 | --- | --- | --- |
-| Entrance | Home hero, plan page head | `.enter`, staggered with `.delay-1` to `.delay-3` (80ms steps) |
-| Scroll reveal | Cards, lists, section headings and links | `.reveal`: the item unrolls from its top edge, turning down from -38 degrees as it fades in, like a sheet folded down onto the page. A scroll timeline where the browser has one. Elsewhere, `components/reveal-fallback.tsx` uses an IntersectionObserver. |
-| Page stack | Home page bands | `.page`: each band is a sheet that overlaps the one before by 40px, with 40px rounded top corners. As a band leaves through the top it tips back from its top edge (9 degrees), shrinks to 93% and dims, so the next sheet rolls over it. The obsidian backdrop shows at the edges. Scroll timelines only; without them the bands stay stacked and still. |
-| Reading progress | Every page | `.scroll-progress`, a 3px periwinkle bar driven by the scroll position. Not shown where scroll timelines are missing. |
-| Planner step | Plan page | `.enter-step` on each step section. It plays when the reader moves to a step. |
+| Logo | Header, docs navigation, footer (`components/logo.tsx`) | On load the disc settles in from 60% with a small overshoot while the seam turns from upright to level (`.logo-mark`, 640ms); then the seam opens from 20% to its full width (`.logo-seam-track`, 420ms after 260ms). On hover or keyboard focus of the link around it, the seam blinks: it narrows to a line and opens again (`.logo-seam`, 420ms). |
 | Menu | Navigation | `.menu-panel` drops 8px into place when it opens. |
+| Planner step | Plan page | `.enter-step` on each step section. It plays when the reader moves to a step, so the change of step is visible. |
 
-The fallback is the one place where the page hides content, and only after the script has run. It applies to a `.reveal`
-item that is still below the fold, and it is never applied under reduced motion.
-
-Not used: parallax (the page stack follows the scroll one to one), looping or autoplaying animation, motion on hover beyond the colour transitions, and any animation longer
-than 720ms.
+Not used: entrance animation, scroll reveals, scroll-linked effects, parallax, looping or autoplaying animation, and any
+animation longer than 640ms. The mark inside a headline (`mark-letter.tsx`) stays still.
 
 ## Deliberate departures
 
@@ -271,4 +254,4 @@ Do not:
 - Use fog, periwinkle or cornflower pop as text colour on a light surface.
 - Put the mark in more than one headline per screen, or in body text.
 - Animate width, height, margins or any other layout property, or loop an animation.
-- Hide content behind an animation, other than the reveal fallback described in Motion.
+- Hide content behind an animation, or animate anything on the page other than the logo, the menu drop and the planner step.

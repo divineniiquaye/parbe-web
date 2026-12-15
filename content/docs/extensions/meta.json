@@ -12,6 +12,8 @@
     "audit-and-compliance",
     "search-and-data",
     "observability-and-limits",
-    "localization-and-flags"
+    "localization-and-flags",
+    "mobile",
+    "mobile-plan"
   ]
 }
