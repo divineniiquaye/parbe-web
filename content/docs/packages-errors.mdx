@@ -24,6 +24,7 @@ every time, so a client handles errors in one place.
 | 404 | `NOT_FOUND` | Not found, or it belongs to another organization. |
 | 409 | `CONFLICT` | Already exists, or already pending. |
 | 422 | `BUSINESS_RULE` | A named rule was broken, such as `last_owner`. |
+| 429 | `RATE_LIMITED` | This client is over its request limit. `Retry-After` gives the seconds to wait. |
 | 502 | `UPSTREAM_ERROR` | A dependency failed. |
 | 500 | `INTERNAL_ERROR` | Anything else. The message is generic, and the detail is logged on the server. |
 

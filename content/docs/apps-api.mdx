@@ -27,10 +27,32 @@ From the outermost layer inwards:
    Headers, cookies, query strings and the raw path are never logged.
 3. **Panic catch.** A panic becomes a generic `500`.
 4. **CORS**, from `API_CORS_ORIGINS`.
+5. **Rate limit**, on `/v1` only. Each client may make `API_RATE_LIMIT_REQUESTS` requests (120 by default) in a
+   window of `API_RATE_LIMIT_WINDOW_SECONDS` (60 by default). Over the limit, the response is `429 RATE_LIMITED`
+   with `Retry-After`. `/health` is not limited. See [rate limits](/docs/extensions/security/rate-limits/).
 
 For an authenticated route, the handler then verifies the token against the JWKS, checks the issuer and audience,
 maps the subject to a user, and reads the role from the membership. The [authentication](/docs/packages-authentication/)
 and [organizations and roles](/docs/packages-tenancy/) pages describe each step.
+
+## Routes
+
+Every route under `/v1` needs an access token. Routes about the organization also need `X-Org-Id`, and the role
+comes from the caller's membership in that organization.
+
+| Method and path | Who may call it |
+| --- | --- |
+| `GET /health` | Anyone. It reports whether the database is reachable, and is not rate limited. |
+| `GET /v1/me` | Any signed-in person: their profile, memberships and pending invitations |
+| `POST /v1/onboarding` | Any signed-in person: create their first organization |
+| `GET /v1/org` | Any member |
+| `PATCH /v1/org` | Owners |
+| `GET /v1/org/members` | Owners and admins |
+| `PATCH /v1/org/members/{member_id}` | Owners. An admin cannot change a role to or from owner or admin. |
+| `DELETE /v1/org/members/{member_id}` | Owners, admins for members only, and anyone removing themselves |
+| `GET /v1/org/invitations` and `POST /v1/org/invitations` | Owners and admins. Admins invite members only. |
+| `DELETE /v1/org/invitations/{invitation_id}` | Owners and admins |
+| `GET /v1/audit` | Owners and admins |
 
 ## Layout of a feature
 

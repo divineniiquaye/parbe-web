@@ -39,6 +39,10 @@ Read only the code your change touches. Do not rewrite unrelated code to make a 
 8. **No tracking or third-party scripts** without a decision recorded in DESIGN.md or the README.
 9. **Lint and format.** Code passes `pnpm lint` and `pnpm format`. The lint rules are the template's, without the
    `react-perf` plugin; see the README.
+10. **Comments explain why, not what.** Add a comment only when the code cannot say it: a reason, a constraint,
+    a consequence that is easy to miss, or a link to a rule. Do not restate what the code does, narrate a change
+    ("added", "now", "fixed"), leave code commented out, or write a doc comment that repeats a name. When code
+    changes, update or remove the comments it makes wrong.
 
 ## 4. Things you must not do
 

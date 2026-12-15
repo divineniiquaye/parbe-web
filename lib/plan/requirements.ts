@@ -300,7 +300,6 @@ export const FEATURES: readonly Feature[] = [
   },
 ];
 
-/** The mobile stacks the planner offers when the plan asks for a native app. */
 export const MOBILE_STACKS = {
   expo: "Expo with Uniwind: React Native with Expo's SDK and build service. Stable; the default.",
   "nitro-ui": "NitroUI: React on native UIKit and Android views, styled with Uniwind. Version 0.6.",
@@ -479,7 +478,6 @@ const MOBILE_WARNINGS: Partial<Record<MobileStackId, string>> = {
     "commit and treat the app as an experiment. Its tooling needs Bun and Rust.",
 };
 
-/** The Mobile app section of the document, for the chosen stack. */
 const MOBILE_SECTIONS: Record<MobileStackId, { guide: string; bullets: string[] }> = {
   expo: {
     guide: "/docs/extensions/mobile/expo/",
