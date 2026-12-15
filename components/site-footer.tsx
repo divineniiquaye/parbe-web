@@ -12,7 +12,7 @@ const repositories = [
 
 export function SiteFooter() {
   return (
-    <footer className="mt-24 bg-bone">
+    <footer className="bg-bone">
       <div className="mx-auto grid max-w-[1200px] gap-12 px-6 py-16 md:grid-cols-[2fr_1fr_1fr] md:px-8">
         <div>
           <Logo />
