@@ -1,0 +1,116 @@
+---
+title: Mobile apps
+description: "How to add native iOS and Android apps to a Parbe project: choosing between Expo with Uniwind, NitroUI and Exact, and how any of them connects to sign-in and the API."
+---
+
+## What the template does today
+
+Nothing for mobile. The template has two Next.js apps and a Rust API. There is no mobile folder, no native project and
+no mobile sign-in flow. These guides describe how to add one, and the [mobile feature plan](/docs/extensions/mobile/plan/)
+breaks the work into phases you can ship one at a time.
+
+## Choose a stack
+
+The [planner](/plan/) asks for one of three stacks. They differ in maturity more than in anything else.
+
+| | [Expo with Uniwind](/docs/extensions/mobile/expo/) | [NitroUI](/docs/extensions/mobile/nitro-ui/) | [Exact](/docs/extensions/mobile/exact/) |
+| --- | --- | --- | --- |
+| Made by | Expo | Margelo | Expo |
+| App code | React and TypeScript on React Native | React and TypeScript on NitroUI's own renderer | Views in Exact's Contract language; data in TypeScript or Rust |
+| Styling | Uniwind: Tailwind CSS 4 class names | Uniwind's NitroUI plugin, in alpha | CSS properties in Contract, with tokens in `app.forma` |
+| Maturity in December 2026 | Stable, with years of releases | Version 0.6.1 | No tagged release; installed from a checkout |
+| Sign-in | Better Auth's Expo plugin | Better Auth's bearer plugin | Better Auth's bearer plugin |
+| Builds | Local, or Expo's EAS Build service | Local Xcode and Gradle | Exact's scripts, or EAS Build workflows |
+| License | MIT | MIT | MIT |
+
+- **Choose Expo with Uniwind** unless you have a reason not to. It has the largest set of native modules, a hosted
+  build and update service, and Better Auth supports it directly.
+- **Choose NitroUI** for real UIKit and Android views with synchronous calls between JavaScript and native code, if
+  you can accept 0.x releases.
+- **Choose Exact** to try a Rust-based framework that also targets macOS, Windows, Linux and the web. Treat it as an
+  experiment: it has no versioned release yet.
+
+<Cards>
+  <Card title="Expo with Uniwind" href="/docs/extensions/mobile/expo/">
+    React Native with Expo's SDK and build service, styled with Tailwind class names.
+  </Card>
+  <Card title="NitroUI" href="/docs/extensions/mobile/nitro-ui/">
+    React on native UIKit and Android views, compiled with Static Hermes.
+  </Card>
+  <Card title="Exact" href="/docs/extensions/mobile/exact/">
+    Expo's Rust-based framework for iOS, Android, desktop and the web.
+  </Card>
+</Cards>
+
+## What every stack shares
+
+### A folder of its own
+
+Put the app in `mobile/` at the root of your repository, next to `frontend/` and `backend/`. Keep it out of the pnpm
+workspace in `frontend/`: a native app has its own lockfile, native projects and release cycle. All three stacks use
+Bun, so pin Bun in `mise.toml`, and add `mobile:*` tasks for the dev server, the type check and release builds.
+
+### Sign-in
+
+The admin app owns sign-in through Better Auth, at `/api/auth`. A browser keeps its session in a cookie. A native app
+keeps it in the platform's secure store: the iOS Keychain or the Android Keystore. How it gets there depends on the stack:
+
+- **Expo** uses Better Auth's Expo plugin. The plugin stores the session cookie in `expo-secure-store` and sends it
+  with each request to `/api/auth`.
+- **NitroUI and Exact** use Better Auth's `bearer` plugin. Sign-in returns a session token in a `set-auth-token`
+  header, and the app sends it back as `Authorization: Bearer`.
+
+In every stack the person signs in with the same email one-time code as the admin app. The app calls the admin app's
+`/api/auth` directly, because the web app's auth proxy forwards only a few response headers.
+
+### API calls
+
+The Rust API verifies EdDSA access tokens against Better Auth's JWKS, and reads roles from the membership. A native
+app calls it the way the admin app's server does:
+
+1. Ask Better Auth for an access token with `GET /api/auth/token`, sending the stored session. The token lasts 15 minutes.
+2. Call the API with `Authorization: Bearer <access token>` and `X-Org-Id` for the organization being acted on.
+3. On `401`, fetch a new access token once and retry. If that fails, sign the person out.
+
+This is a deliberate exception to the rule that the browser never calls the Rust API. That rule keeps tokens out of
+pages that run untrusted script. A native app keeps its session in the secure store instead. Record the exception in
+`docs/architecture.md` when you add the app.
+
+```ts title="mobile/src/api.ts (a sketch)"
+export async function apiFetch(path: string, orgId: string, init: RequestInit = {}) {
+  const token = await accessToken(); // GET /api/auth/token with the stored session, cached until it expires
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  headers.set("X-Org-Id", orgId);
+  return fetch(`${API_URL}${path}`, { ...init, credentials: "omit", headers });
+}
+```
+
+### Brand tokens
+
+The web apps read their colours, type and spacing from `@theme` in `frontend/packages/brand/src/tokens.css`. Uniwind
+reads `@theme` too, so Expo and NitroUI apps can copy the tokens into their CSS entry file. Exact keeps tokens in
+`app.forma`, which can import a Tailwind theme. Either way, add a check in CI that the copy still matches, and bundle
+the brand fonts with the app, because `next/font` does not exist on mobile.
+
+## Rules
+
+- **Every architecture rule still holds.** The API scopes every query by `org_id`, checks roles in the service
+  layer from the membership, and audits every write. The app adds no shortcut around any of them.
+- **No secrets in the app.** Anything shipped in an app binary can be read. The app holds only the person's own
+  session, in the secure store.
+- **Short-lived access tokens.** Keep the 15-minute lifetime, and never write an access token to disk.
+- **Sign-out revokes.** Sign-out revokes the session on the server and deletes the stored session.
+- **Log nothing sensitive.** No token, one-time code or `Authorization` header in a log or a crash report.
+- **Rate limits apply.** The API limits requests per client address, and a mobile network can put many people
+  behind one address. Handle `429` and respect `Retry-After`. See [rate limits](/docs/extensions/security/rate-limits/).
+- **Pin versions.** Pin the framework and its styling package to exact versions, and upgrade them together.
+
+## Checklist
+
+- [ ] The stack is chosen and recorded, with the reason.
+- [ ] The app lives in `mobile/`, with its own lockfile, and mise pins Bun.
+- [ ] Sign-in works on a real device against staging, and the session is in the Keychain or the Keystore.
+- [ ] API calls send a fresh access token and `X-Org-Id`, and a `401` refreshes the token once.
+- [ ] `docs/architecture.md` records the native client exception.
+- [ ] Brand tokens are copied into the app, and CI checks the copy.

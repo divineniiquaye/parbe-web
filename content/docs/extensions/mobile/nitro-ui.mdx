@@ -1,0 +1,141 @@
+---
+title: NitroUI
+description: "Build the mobile app with NitroUI, React on native UIKit and Android views, style it with Uniwind's NitroUI plugin, and sign in with a bearer session."
+---
+
+Read [Mobile apps](/docs/extensions/mobile/) first for what every stack shares: the folder, the API calls, the brand
+tokens and the rules.
+
+<Callout type="warn">
+  NitroUI was at version 0.6.1 in December 2026, and Uniwind's NitroUI support is in alpha. Expect breaking changes
+  between releases, and pin both to exact versions.
+</Callout>
+
+## The stack
+
+[NitroUI](https://github.com/margelo/nitro-ui) by Margelo builds native iOS and Android apps with React and TypeScript.
+It is released under the MIT license.
+
+- It renders real UIKit and Android views, synchronously on the main thread.
+- It calls Swift and Kotlin through typed bindings that [Nitro](https://nitro.margelo.com/) generates from a TypeScript spec.
+- It runs JavaScript in Hermes. Release builds compile React and the renderer to native code with Static Hermes.
+- It lays out with Lynx Starlight by default, or Yoga.
+- It bundles with Rolldown, and uses Bun as its package manager and task runner.
+- The `ios/` and `android/` projects belong to your app and are committed. There is no generated native code to
+  rebuild on each install.
+
+Build requirements, from NitroUI's installation guide:
+
+| Target | Build machine | Build tools | Device |
+| --- | --- | --- | --- |
+| iOS | Apple Silicon Mac | Xcode 27 with an iOS Simulator runtime | iOS 16 or newer |
+| Android | Mac, x86-64 Linux or x86-64 Windows | JDK 17, Android SDK 36, NDK 29.0.14206865, CMake 3.22.1, Ninja, Python 3 | API 26 or newer |
+
+The nitro-ui.com site was down when this guide was written. The same documentation is in the repository, under
+[`docs/content/docs`](https://github.com/margelo/nitro-ui/tree/main/docs/content/docs).
+
+## Create the app
+
+From the repository root:
+
+```sh
+bunx create-nitro-ui@0.6.1 mobile
+```
+
+The folder must be empty, and its name becomes the app name, so it may hold only letters and digits. Commit `ios/` and
+`android/` with the rest of the app.
+
+Components come from `nitro-ui-renderer`, and they take layout and style as props:
+
+```tsx title="mobile/src/App.tsx"
+import { Text, View } from "nitro-ui-renderer";
+
+export function App() {
+  return (
+    <View layout={{ flex: 1, justifyContent: "center", paddingHorizontal: 24 }}>
+      <Text fontSize={28} fontWeight="bold">
+        Field notes
+      </Text>
+      <Text>A notebook for your next walk.</Text>
+    </View>
+  );
+}
+```
+
+## Add Uniwind
+
+[Uniwind's NitroUI integration](https://docs.uniwind.dev/nitro-ui) lets NitroUI components take a `className`.
+
+- It needs NitroUI 0.6.x (`nitro-ui-core` and `nitro-ui-renderer` `^0.6.0`), and each NitroUI minor release needs a
+  matching Uniwind release.
+- It runs as a NitroUI bundler plugin, not a Metro plugin, and compiles class names to NitroUI props at build time.
+- `View`, `Text`, `TextInput`, `ScrollView`, `ScrollViewContent`, `Image`, `MaskedView`, `NativeMaskedView` and
+  `List` accept `className`. Wrap other components with `withUniwind`.
+- It supports `light`, `dark` and custom themes, `Uniwind.setTheme`, breakpoints, safe-area classes such as
+  `pt-safe`, `ios:` and `android:` variants, and `active:` for the pressed state.
+
+```sh
+bun add uniwind tailwindcss
+```
+
+```json title="mobile/app.json"
+{
+  "bundler": {
+    "plugins": [["uniwind/nitro-ui", { "cssEntryFile": "./src/global.css" }]]
+  }
+}
+```
+
+```css title="mobile/src/global.css"
+@import "tailwindcss";
+@import "uniwind";
+```
+
+Import `./global.css` once in `src/App.tsx`, and copy the brand tokens below the two imports. Keep importing `View`
+and `Text` from `nitro-ui-renderer`; the plugin swaps in versions that accept `className`.
+
+```tsx
+<View className="flex-1 items-center justify-center bg-white dark:bg-black">
+  <Text className="text-lg font-semibold text-black dark:text-white">Field notes</Text>
+</View>
+```
+
+Limitations of the alpha, from the Uniwind documentation:
+
+- There are no `focus:` or `disabled:` variants. Only the pressed state is tracked.
+- `display: none` does not hide a view, and keys NitroUI does not support, such as `zIndex`, are dropped with a warning.
+- There is no right-to-left layout.
+- Below Android API 31, box and drop shadows are dropped.
+- The status bar, keyboard and tab bar do not follow the theme yet.
+
+## Sign in with a bearer session
+
+NitroUI's `fetch` keeps no cookies on Android and stores them in shared storage on iOS, so the app uses a bearer
+session instead of a cookie:
+
+1. Add Better Auth's `bearer` plugin, from `better-auth/plugins/bearer`, to the plugins in
+   `frontend/packages/auth/src/options.ts`. It returns the session token in a `set-auth-token` response header and
+   accepts it back as `Authorization: Bearer`.
+2. Store the session token in the iOS Keychain or the Android Keystore. NitroUI's storage module, `nitro-mmkv`, is
+   unencrypted, so it must not hold a token. A secure store is a small Nitro native module in Swift and Kotlin, with
+   `get`, `set` and `delete`.
+3. Send every request with `credentials: "omit"`, so iOS neither stores nor sends cookies.
+
+Check one thing early: Better Auth checks the origin of some requests against `trustedOrigins`, and a native app
+sends no `Origin` header. Test sign-in and sign-out against a staging host before you build screens on them.
+
+## Release
+
+- **Signing.** Set the bundle identifier and team in Xcode, and the application ID and release signing in Gradle.
+  Keep signing keys in the CI secret store, never in the repository.
+- **CI.** Build Android on Linux, and iOS on a macOS runner with Apple Silicon.
+- **Crash reports.** Upload the release source map NitroUI writes for each build.
+- **Upgrades.** Update `nitro-ui-cli`, `nitro-ui-renderer` and `uniwind` together, run `bun run nitro-ui upgrade`, and
+  commit the native changes with the revision file.
+
+## Checklist
+
+- [ ] `nitro-ui-*` and `uniwind` are pinned to exact versions.
+- [ ] The `bearer` plugin is enabled, and sign-in works on a real device against staging.
+- [ ] The session token is stored in the Keychain or the Keystore, never in MMKV.
+- [ ] Every request sends `credentials: "omit"`.

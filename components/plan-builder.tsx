@@ -4,14 +4,16 @@ import Link from "next/link";
 import { type ChangeEvent, type ReactNode, useId, useMemo, useState } from "react";
 
 import {
-  buildFeatures,
   buildRequirements,
   COMPLIANCE,
   type ComplianceId,
   EMPTY_PLAN,
   FEATURES,
+  groupedBuildFeatures,
   HOSTING,
   type HostingId,
+  MOBILE_STACKS,
+  type MobileStackId,
   planFileName,
   type PlanInput,
   PRODUCT_KINDS,
@@ -277,7 +279,10 @@ export function PlanBuilder() {
     setAnnouncement("Requirements downloaded.");
   };
 
-  const buildOptions = buildFeatures();
+  const featureGroups = groupedBuildFeatures();
+  // Each group's checkboxes change only that group's ids, and keep every other choice.
+  const setGroupFeatures = (groupIds: readonly string[], chosen: string[]) =>
+    update("features", [...plan.features.filter((id) => !groupIds.includes(id)), ...chosen]);
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] lg:gap-12">
@@ -410,12 +415,34 @@ export function PlanBuilder() {
                 ))}
               </ul>
             </div>
-            <CheckboxGroup
-              legend="Needed beyond the template"
-              options={buildOptions}
-              values={plan.features}
-              onChange={(values) => update("features", values)}
-            />
+            <div className="flex flex-col gap-2">
+              <p className="text-body-sm text-obsidian">Needed beyond the template</p>
+              <p className={hint}>
+                Every option links to the guide that explains how to add it to the template.
+              </p>
+            </div>
+            {featureGroups.map((group) => {
+              const groupIds = group.features.map((feature) => feature.id);
+              return (
+                <div key={group.id} className="flex flex-col gap-6">
+                  <CheckboxGroup
+                    legend={group.label}
+                    options={group.features}
+                    values={plan.features.filter((id) => groupIds.includes(id))}
+                    onChange={(values) => setGroupFeatures(groupIds, values)}
+                  />
+                  {group.id === "platforms" && plan.features.includes("mobile") ? (
+                    <RadioGroup<MobileStackId>
+                      legend="Mobile stack"
+                      name="mobileStack"
+                      options={MOBILE_STACKS}
+                      value={plan.mobileStack}
+                      onChange={(value) => update("mobileStack", value)}
+                    />
+                  ) : null}
+                </div>
+              );
+            })}
           </Section>
         ) : null}
 

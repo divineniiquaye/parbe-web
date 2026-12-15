@@ -1,0 +1,84 @@
+---
+title: Security headers
+description: "The security headers the Parbe apps send today, and how to add a full Content Security Policy with nonces, a Permissions Policy and headers for the API."
+---
+
+## What the template does today
+
+Both Next.js apps set these headers on every response, in `headers()` in their `next.config.ts`, and turn off the
+`X-Powered-By` header:
+
+| Header | Value | What it does |
+| --- | --- | --- |
+| `X-Frame-Options` | `DENY` | No other site can frame the app, for older browsers |
+| `Content-Security-Policy` | `frame-ancestors 'none'` | The same, for current browsers. This is the only directive set |
+| `X-Content-Type-Options` | `nosniff` | Browsers trust the declared content type |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Other sites see the origin, not the full URL |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` | Browsers use HTTPS only, for two years, on every subdomain |
+
+The Rust API answers in JSON to the apps' servers, and sends no security headers of its own. Its CORS layer is off
+unless `API_CORS_ORIGINS` names an origin.
+
+## A full Content Security Policy
+
+The template's policy only stops framing. A full policy also limits where scripts, styles and connections come from,
+which turns many cross-site scripting bugs into blocked requests. Next.js applies a nonce to its own scripts when the
+policy arrives on the request:
+
+1. Generate a fresh nonce for each request in `proxy.ts`, and set the policy on both the request and the response.
+2. Next.js reads the nonce from the request's policy and adds it to its scripts during rendering.
+3. Pages must render dynamically, because a static page is built before any request exists. Pages that call
+   `headers()` or `connection()` are dynamic.
+
+```ts title="frontend/apps/admin/proxy.ts (the policy part)"
+const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+const policy = [
+  "default-src 'self'",
+  `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
+  `style-src 'self' 'nonce-${nonce}'`,
+  "img-src 'self' blob: data:",
+  "font-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "upgrade-insecure-requests",
+].join("; ");
+```
+
+Both apps already have a `proxy.ts`. Add the policy to the existing function rather than replacing it. The web app's
+proxy runs only on `/account` pages today, so widen its `matcher` to every page that should carry the policy. In
+development, React needs `'unsafe-eval'` in `script-src`; leave it out of production.
+
+Roll the policy out safely:
+
+1. Send it first as `Content-Security-Policy-Report-Only`, with a `report-to` endpoint, and watch the reports for a week.
+2. Add each legitimate source the reports show, such as an analytics or error-tracking host, to the right directive.
+3. Switch to the enforcing header when the reports are quiet.
+
+The marketing pages in the web app can stay static and keep the framing-only policy, if they load no third-party script.
+
+## Other headers worth adding
+
+- **`Permissions-Policy`** turns off browser features the app does not use, for example
+  `camera=(), microphone=(), geolocation=()`.
+- **`Cross-Origin-Opener-Policy: same-origin`** keeps other windows from holding a reference to the app's window.
+- **HSTS preload.** Add `preload` to `Strict-Transport-Security` and submit the domain to the preload list only when
+  every subdomain serves HTTPS, because removal takes months.
+
+For the API, add `X-Content-Type-Options: nosniff` and `Cache-Control: no-store` on responses that carry personal
+data, so no shared cache keeps them.
+
+## Rules
+
+- **Report before you enforce.** A new or stricter policy runs in report-only mode first.
+- **No `'unsafe-inline'` for scripts.** Use nonces. An inline script without one is a bug to fix, not a source to allow.
+- **Test the headers.** A test fetches a page and the API and checks each header, so a configuration change cannot
+  silently remove one.
+
+## Checklist
+
+- [ ] The admin app sends a nonce-based Content Security Policy, after a report-only period.
+- [ ] A `Permissions-Policy` turns off unused browser features.
+- [ ] The API sends `nosniff` and `no-store` on personal data.
+- [ ] A test checks the headers of both apps and the API.

@@ -1,0 +1,60 @@
+---
+title: IP geolocation
+description: "How to find the country or region a request comes from in a Parbe project, where the lookup belongs, and the privacy rules that apply to IP addresses and the locations derived from them."
+---
+
+## What the template does today
+
+Nothing looks up a location. The template does pass the person's address between its own servers: the web app's
+auth proxy forwards it to the admin app in `x-parbe-client-ip`, and the admin app accepts that header only with the
+matching `x-parbe-proxy-token`. Better Auth reads it for its sign-in rate limits.
+
+## What it is good for
+
+- **Sign-in alerts.** Tell a person when their account signs in from a new country.
+- **Defaults.** Suggest a language, a currency or a time zone during sign-up.
+- **Restrictions.** Refuse sign-up from countries the business cannot serve, for legal or export reasons.
+- **Fraud signals.** Add the country to the evidence a review looks at, beside other signals.
+
+It is not good for identifying a person, and it is not reliable. VPNs, relays and mobile carriers change the apparent
+location, so treat a result as a hint.
+
+## Options
+
+- **Your host's headers.** Vercel adds `x-vercel-ip-country`, `x-vercel-ip-country-region` and `x-vercel-ip-city` to
+  every request, and the `geolocation()` helper in `@vercel/functions` reads them. Other edge networks have their own,
+  such as Cloudflare's `CF-IPCountry`. No database to maintain, but the result exists only on the host that adds it.
+- **A database in your own code.** MaxMind's GeoLite2 (free, with an account and an attribution requirement) or its
+  paid GeoIP2 databases, read in Rust with the `maxminddb` crate or in Node with MaxMind's reader. You download
+  updates on a schedule, and the lookup never leaves your servers.
+- **A lookup API.** A hosted service answers over HTTP. This sends every address to a third party, which then
+  processes personal data for you, so it needs a data processing agreement.
+
+## Where the lookup belongs
+
+The browser reaches the Next.js apps, and only their servers call the Rust API. So the API sees the address of the
+admin app's server, not the person's.
+
+- **For browser requests**, look the location up in the Next.js app, from the host's headers or a database, before
+  it calls the API. Pass only what the API needs, such as a country code, in the request body.
+- **For native apps**, which call the API directly, look the address up in the API.
+- **For a restriction**, enforce it in the server that sees the person's address, and record the refusal.
+
+## Rules
+
+- **Addresses and locations are personal data.** Under GDPR an IP address can identify a person, so state the purpose
+  in the privacy notice, keep it only as long as that purpose needs, and include it in data export and deletion.
+- **Store the least.** Store a country code rather than a city, and a city rather than coordinates. Do not store the
+  raw address next to it unless a security purpose needs it.
+- **Never the only control.** A country check can support a decision but never replace authorization or rate limits.
+- **Keep the data current.** A database that is months old gives wrong answers. Update it at least monthly, and
+  record its date.
+- **Accept the header only from the host.** Read `x-vercel-ip-country` and its siblings only in code that runs on
+  Vercel; anywhere else a caller can send the header themselves.
+
+## Checklist
+
+- [ ] The purpose of each lookup is written in the privacy notice.
+- [ ] The lookup runs in the server that sees the person's address.
+- [ ] Only the least precise location that serves the purpose is stored, with a retention period.
+- [ ] A self-hosted database is updated on a schedule, and its age is monitored.

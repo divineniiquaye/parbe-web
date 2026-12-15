@@ -20,9 +20,21 @@ export const SIGN_UP = {
 } as const;
 export type SignUpId = keyof typeof SIGN_UP;
 
+/** The headings the planner groups build features under, in the order it shows them. */
+export const FEATURE_GROUPS = {
+  communication: "Communication",
+  product: "Product",
+  integrations: "Integrations and scheduled work",
+  enterprise: "Enterprise and compliance",
+  security: "Security",
+  operations: "Operations",
+  platforms: "Platforms",
+} as const;
+export type FeatureGroupId = keyof typeof FEATURE_GROUPS;
+
 /**
  * `coverage: "template"` means the Parbe template ships the feature. `"build"` means it does not, and
- * `guide` is the page of the Parbe docs that explains how to add it.
+ * `guide` is the page of the Parbe docs that explains how to add it. Every build feature has a `group`.
  */
 export type Feature = {
   id: string;
@@ -30,6 +42,7 @@ export type Feature = {
   coverage: "template" | "build";
   note: string;
   guide?: string;
+  group?: FeatureGroupId;
 };
 
 export const FEATURES: readonly Feature[] = [
@@ -70,18 +83,12 @@ export const FEATURES: readonly Feature[] = [
     note: "The public site app, separate from the signed-in workspace.",
   },
   {
-    id: "payments",
-    label: "Payments and subscriptions",
-    coverage: "build",
-    note: "Not in the template. Payment provider webhooks must be verified on the raw body.",
-    guide: "/docs/extensions/payments/",
-  },
-  {
     id: "email",
     label: "Transactional email beyond sign-in codes",
     coverage: "build",
     note: "Invitations, receipts and alerts. The template only sends one-time codes, through a hook.",
     guide: "/docs/extensions/email/",
+    group: "communication",
   },
   {
     id: "sms",
@@ -89,6 +96,15 @@ export const FEATURES: readonly Feature[] = [
     coverage: "build",
     note: "Better Auth's phone number plugin is available; no SMS provider is wired in.",
     guide: "/docs/extensions/sms/",
+    group: "communication",
+  },
+  {
+    id: "notifications",
+    label: "In-app, email and push notifications",
+    coverage: "build",
+    note: "Not in the template. Each notification belongs to one person in one organization.",
+    guide: "/docs/extensions/notifications/",
+    group: "communication",
   },
   {
     id: "uploads",
@@ -96,6 +112,7 @@ export const FEATURES: readonly Feature[] = [
     coverage: "build",
     note: "Not in the template. Limits and permissions must be enforced on the server.",
     guide: "/docs/extensions/uploads/",
+    group: "product",
   },
   {
     id: "ai",
@@ -103,48 +120,39 @@ export const FEATURES: readonly Feature[] = [
     coverage: "build",
     note: "Not in the template. Model keys stay on the server and every AI action is audited.",
     guide: "/docs/extensions/ai/",
+    group: "product",
   },
   {
-    id: "webhooks",
-    label: "Webhooks to and from other systems",
+    id: "payments",
+    label: "Payments and subscriptions",
     coverage: "build",
-    note: "Not in the template. Outgoing requests are signed; incoming ones are verified.",
-    guide: "/docs/extensions/webhooks-and-jobs/",
+    note: "Not in the template. Payment provider webhooks must be verified on the raw body.",
+    guide: "/docs/extensions/payments/",
+    group: "product",
   },
   {
-    id: "jobs",
-    label: "Background jobs and scheduled work",
+    id: "cms",
+    label: "Content management for the public site",
     coverage: "build",
-    note: "Not in the template. Migrations never run at API startup, and jobs need the same rules.",
-    guide: "/docs/extensions/webhooks-and-jobs/",
+    note: "The public site's pages are code. Editors need a CMS to publish without a deploy.",
+    guide: "/docs/extensions/cms/",
+    group: "product",
   },
   {
-    id: "sso",
-    label: "Single sign-on with SAML or OIDC",
+    id: "analytics",
+    label: "Web and product analytics",
     coverage: "build",
-    note: "Better Auth's SSO plugin supports OIDC and SAML 2.0. The template does not configure it.",
-    guide: "/docs/extensions/sso-and-scim/",
+    note: "Not in the template. Events carry opaque ids, never personal data.",
+    guide: "/docs/extensions/analytics/",
+    group: "product",
   },
   {
-    id: "scim",
-    label: "Automatic user provisioning (SCIM)",
+    id: "realtime",
+    label: "Live updates",
     coverage: "build",
-    note: "Not in the template. Enterprise customers often require it.",
-    guide: "/docs/extensions/sso-and-scim/",
-  },
-  {
-    id: "audit-export",
-    label: "Audit log export and streaming to a SIEM",
-    coverage: "build",
-    note: "The template keeps the audit log but has no export. It records writes, not reads.",
-    guide: "/docs/extensions/audit-and-compliance/",
-  },
-  {
-    id: "data-rights",
-    label: "Data export and deletion on request",
-    coverage: "build",
-    note: "Not in the template. Needed for GDPR-style access and erasure requests.",
-    guide: "/docs/extensions/audit-and-compliance/",
+    note: "Not in the template. Start with polling; subscriptions are authorized per organization.",
+    guide: "/docs/extensions/realtime/",
+    group: "product",
   },
   {
     id: "search",
@@ -152,6 +160,7 @@ export const FEATURES: readonly Feature[] = [
     coverage: "build",
     note: "Not in the template. Search results must be filtered by organization.",
     guide: "/docs/extensions/search-and-data/",
+    group: "product",
   },
   {
     id: "reports",
@@ -159,20 +168,7 @@ export const FEATURES: readonly Feature[] = [
     coverage: "build",
     note: "Not in the template. Exports are an audited read of organization data.",
     guide: "/docs/extensions/search-and-data/",
-  },
-  {
-    id: "observability",
-    label: "Error reporting and metrics",
-    coverage: "build",
-    note: "The API has request ids, an access log and tracing spans. Hosted error reporting is not wired in.",
-    guide: "/docs/extensions/observability-and-limits/",
-  },
-  {
-    id: "rate-limits",
-    label: "API rate limits",
-    coverage: "build",
-    note: "Sign-in limits are in the template. Limits for the API itself are not.",
-    guide: "/docs/extensions/observability-and-limits/",
+    group: "product",
   },
   {
     id: "languages",
@@ -180,6 +176,7 @@ export const FEATURES: readonly Feature[] = [
     coverage: "build",
     note: "Not in the template. Dates, money and time zones already have typed helpers.",
     guide: "/docs/extensions/localization-and-flags/",
+    group: "product",
   },
   {
     id: "flags",
@@ -187,22 +184,128 @@ export const FEATURES: readonly Feature[] = [
     coverage: "build",
     note: "Not in the template.",
     guide: "/docs/extensions/localization-and-flags/",
+    group: "product",
+  },
+  {
+    id: "webhooks",
+    label: "Webhooks to and from other systems",
+    coverage: "build",
+    note: "Not in the template. Outgoing requests are signed; incoming ones are verified.",
+    guide: "/docs/extensions/webhooks-and-jobs/",
+    group: "integrations",
+  },
+  {
+    id: "jobs",
+    label: "Background jobs and queues",
+    coverage: "build",
+    note: "Not in the template. Jobs are written in the same transaction as the change, through an outbox.",
+    guide: "/docs/extensions/webhooks-and-jobs/",
+    group: "integrations",
+  },
+  {
+    id: "cron",
+    label: "Scheduled jobs (cron)",
+    coverage: "build",
+    note: "Not in the template, which purges expired sessions at sign-in instead.",
+    guide: "/docs/extensions/scheduled-jobs/",
+    group: "integrations",
+  },
+  {
+    id: "sso",
+    label: "Single sign-on with SAML or OIDC",
+    coverage: "build",
+    note: "Better Auth's SSO plugin supports OIDC and SAML 2.0. The template does not configure it.",
+    guide: "/docs/extensions/sso-and-scim/",
+    group: "enterprise",
+  },
+  {
+    id: "scim",
+    label: "Automatic user provisioning (SCIM)",
+    coverage: "build",
+    note: "Not in the template. Enterprise customers often require it.",
+    guide: "/docs/extensions/sso-and-scim/",
+    group: "enterprise",
+  },
+  {
+    id: "audit-export",
+    label: "Audit log export and streaming to a SIEM",
+    coverage: "build",
+    note: "The template keeps the audit log but has no export. It records writes, not reads.",
+    guide: "/docs/extensions/audit-and-compliance/",
+    group: "enterprise",
+  },
+  {
+    id: "data-rights",
+    label: "Data export and deletion on request",
+    coverage: "build",
+    note: "Not in the template. Needed for GDPR-style access and erasure requests.",
+    guide: "/docs/extensions/audit-and-compliance/",
+    group: "enterprise",
+  },
+  {
+    id: "app-security",
+    label: "Application security review and testing",
+    coverage: "build",
+    note: "The template scopes and audits its own routes. New features need isolation tests and a review.",
+    guide: "/docs/extensions/security/application/",
+    group: "security",
+  },
+  {
+    id: "dependency-scanning",
+    label: "Dependency vulnerability and license checks",
+    coverage: "build",
+    note: "Dependabot updates are in the template. Nothing in CI fails on a known vulnerability.",
+    guide: "/docs/extensions/security/dependencies/",
+    group: "security",
+  },
+  {
+    id: "csp",
+    label: "Full Content Security Policy",
+    coverage: "build",
+    note: "Both apps send framing, MIME, referrer and HSTS headers. The policy only blocks framing.",
+    guide: "/docs/extensions/security/headers/",
+    group: "security",
+  },
+  {
+    id: "geolocation",
+    label: "IP geolocation",
+    coverage: "build",
+    note: "Not in the template. IP addresses and locations are personal data.",
+    guide: "/docs/extensions/security/geolocation/",
+    group: "security",
+  },
+  {
+    id: "rate-limits",
+    label: "Per-person rate limits and quotas",
+    coverage: "build",
+    note: "Sign-in is limited, and the API limits each client address on /v1, counted per instance.",
+    guide: "/docs/extensions/security/rate-limits/",
+    group: "security",
+  },
+  {
+    id: "observability",
+    label: "Error reporting and metrics",
+    coverage: "build",
+    note: "The API has request ids, an access log and tracing spans. Hosted error reporting is not wired in.",
+    guide: "/docs/extensions/observability-and-limits/",
+    group: "operations",
   },
   {
     id: "mobile",
     label: "Native mobile app for iOS and Android",
     coverage: "build",
-    note: "Not in the template. The guide plans one built with NitroUI and styled with Uniwind.",
+    note: "Not in the template. Choose Expo with Uniwind, NitroUI or Exact.",
     guide: "/docs/extensions/mobile/",
-  },
-  {
-    id: "realtime",
-    label: "Live updates",
-    coverage: "build",
-    note: "Not in the template.",
-    guide: "/docs/extensions/",
+    group: "platforms",
   },
 ];
+
+export const MOBILE_STACKS = {
+  expo: "Expo with Uniwind: React Native with Expo's SDK and build service. Stable; the default.",
+  "nitro-ui": "NitroUI: React on native UIKit and Android views, styled with Uniwind. Version 0.6.",
+  exact: "Exact: Expo's Rust-based framework, with views in its Contract language. No release yet.",
+} as const;
+export type MobileStackId = keyof typeof MOBILE_STACKS;
 
 export const COMPLIANCE = {
   gdpr: "GDPR: personal data of people in the European Economic Area or the United Kingdom",
@@ -245,6 +348,7 @@ export type PlanInput = {
   signUp: SignUpId;
   additionalRoles: string;
   features: readonly string[];
+  mobileStack: MobileStackId;
   records: string;
   integrations: string;
   compliance: readonly ComplianceId[];
@@ -262,6 +366,7 @@ export const EMPTY_PLAN: PlanInput = {
   signUp: "invitation-only",
   additionalRoles: "",
   features: [],
+  mobileStack: "expo",
   records: "",
   integrations: "",
   compliance: [],
@@ -285,6 +390,21 @@ export type PlanResult = {
 /** The build features the plan can ask for, in catalogue order. */
 export function buildFeatures(): Feature[] {
   return FEATURES.filter((feature) => feature.coverage === "build");
+}
+
+/** The build features under each group heading, in the order the planner shows them. Empty groups are left out. */
+export function groupedBuildFeatures(): {
+  id: FeatureGroupId;
+  label: string;
+  features: Feature[];
+}[] {
+  return (Object.keys(FEATURE_GROUPS) as FeatureGroupId[])
+    .map((id) => ({
+      id,
+      label: FEATURE_GROUPS[id],
+      features: buildFeatures().filter((feature) => feature.group === id),
+    }))
+    .filter((group) => group.features.length > 0);
 }
 
 /** Split a multi-line answer into its non-empty, trimmed lines. */
@@ -335,10 +455,8 @@ export function collectWarnings(input: PlanInput): string[] {
   }
 
   if (input.features.includes("mobile")) {
-    warnings.push(
-      "NitroUI is at version 0.6 and its Uniwind styling is in alpha, so expect breaking changes " +
-        "between releases. iOS builds need an Apple Silicon Mac with Xcode.",
-    );
+    const mobileWarning = MOBILE_WARNINGS[input.mobileStack];
+    if (mobileWarning) warnings.push(mobileWarning);
   }
 
   if (input.compliance.length === 0) {
@@ -349,6 +467,46 @@ export function collectWarnings(input: PlanInput): string[] {
 
   return warnings;
 }
+
+/** Warnings for the mobile stacks that are not yet stable. Expo with Uniwind needs none. */
+const MOBILE_WARNINGS: Partial<Record<MobileStackId, string>> = {
+  "nitro-ui":
+    "NitroUI is at version 0.6 and its Uniwind styling is in alpha, so expect breaking changes " +
+    "between releases. iOS builds need an Apple Silicon Mac with Xcode.",
+  exact:
+    "Exact has no versioned release yet and is installed from a checkout of its repository, so pin a " +
+    "commit and treat the app as an experiment. Its tooling needs Bun and Rust.",
+};
+
+const MOBILE_SECTIONS: Record<MobileStackId, { guide: string; bullets: string[] }> = {
+  expo: {
+    guide: "/docs/extensions/mobile/expo/",
+    bullets: [
+      "Stack: Expo with Uniwind, in its own `mobile/` folder. Expo Router for screens, EAS Build and Submit for releases.",
+      "Styling: Uniwind, with the brand tokens copied from `packages/brand` into `global.css`.",
+      "Sign-in: the same email one-time code as the admin app, through Better Auth's Expo plugin. The session is kept " +
+        "in `expo-secure-store`, which uses the Keychain and the Android Keystore.",
+    ],
+  },
+  "nitro-ui": {
+    guide: "/docs/extensions/mobile/nitro-ui/",
+    bullets: [
+      "Stack: NitroUI 0.6, in its own `mobile/` folder, with the `ios/` and `android/` projects committed.",
+      "Styling: Uniwind's NitroUI plugin, with the brand tokens copied from `packages/brand` into the app's CSS entry.",
+      "Sign-in: the same email one-time code as the admin app, with Better Auth's bearer plugin. The session token is " +
+        "kept in the Keychain or the Android Keystore, never in MMKV.",
+    ],
+  },
+  exact: {
+    guide: "/docs/extensions/mobile/exact/",
+    bullets: [
+      "Stack: Exact, from a pinned commit, in its own `mobile/` folder. Views in Contract, data in TypeScript or Rust.",
+      "Styling: CSS properties in Contract, with the brand tokens imported into `app.forma`.",
+      "Sign-in: the same email one-time code as the admin app, with Better Auth's bearer plugin. The session token is " +
+        "kept in Exact's secrets interface, once it is confirmed to use the Keychain and the Keystore.",
+    ],
+  },
+};
 
 /** The compliance list without the "none" marker, which only stands on its own. */
 function activeCompliance(input: PlanInput): ComplianceId[] {
@@ -472,17 +630,20 @@ export function buildRequirements(input: PlanInput, options: { today?: string } 
   }
 
   if (input.features.includes("mobile")) {
+    const mobile = MOBILE_SECTIONS[input.mobileStack];
     heading("Mobile app");
     bullets([
-      "Platforms: iOS and Android, from one NitroUI app in its own `mobile/` folder.",
-      "Styling: Uniwind, with the brand tokens copied from `packages/brand` into the app's CSS entry.",
-      "Sign-in: the same email one-time code as the admin app, with a bearer session instead of a cookie. " +
-        "The session token is kept in the Keychain or the Android Keystore, never in plain storage.",
+      "Platforms: iOS and Android.",
+      ...mobile.bullets,
       "API calls: the app sends a 15-minute access token from Better Auth to the Rust API, with `X-Org-Id`. " +
         "Roles still come from the membership.",
       "Decide: which screens ship first, whether the app works offline, and how a release is signed and published.",
     ]);
-    out.push("", `Plan: ${absoluteUrl("/docs/extensions/mobile-plan/")}`);
+    out.push(
+      "",
+      `Stack guide: ${absoluteUrl(mobile.guide)}`,
+      `Plan: ${absoluteUrl("/docs/extensions/mobile/plan/")}`,
+    );
   }
 
   heading("Compliance and security");

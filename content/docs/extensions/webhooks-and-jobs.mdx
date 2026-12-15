@@ -10,6 +10,8 @@ description: "How to receive and send webhooks, and how to run background work w
 - **No background worker.** The template has no queue and no scheduled job. Expired sessions are removed at sign-in,
   inside the auth options (`databaseHooks`), because the template has no scheduler. A failed purge never blocks a sign-in.
 
+For work that runs on a timer rather than after a write, see [scheduled jobs](/docs/extensions/scheduled-jobs/).
+
 ## Inbound webhooks
 
 Verify the signature over the raw body, before you parse it. The Standard Webhooks scheme sends three headers:

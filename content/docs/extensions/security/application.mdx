@@ -1,0 +1,70 @@
+---
+title: Application security
+description: "How to review and test a Parbe project's own code for security: a checklist based on OWASP ASVS, the risks each new feature brings, and the tests that prove organization isolation."
+---
+
+## What the template does today
+
+- **Organization isolation.** Every organization-scoped row carries `org_id`, and every query filters by it, in
+  `repo.rs`. Authorization runs in the service layer from the membership, never from a token.
+- **Sign-in.** Better Auth handles passwords, verified email and one-time codes, with rate limits in the database.
+- **One way in.** The browser never calls the Rust API. The Next.js servers call it with a 15-minute EdDSA access token.
+- **Audit.** Every write records one audit row in the same transaction, with secrets redacted.
+- **Secrets.** Secrets come from the environment only, and the access log never records headers, cookies, query
+  strings or raw paths.
+
+What it does not do is review the code you add. Each feature brings new inputs, new queries and new outbound calls,
+and those are where most vulnerabilities enter.
+
+## Review with a standard
+
+Use the [OWASP Application Security Verification Standard](https://owasp.org/www-project-application-security-verification-standard/)
+(ASVS) as the checklist. Level 1 is the minimum for any product on the internet. Level 2 suits most products that hold
+business or personal data. For each feature, check at least these:
+
+- **Access control.** Can a member of organization A read or change a row of organization B by changing an id in the
+  request? Can a member perform an admin action by calling the route directly?
+- **Input.** Is every field validated for type, length and range on the server, with the error envelope's
+  `VALIDATION_ERROR` on failure? Are queries parameterized, never built by string concatenation?
+- **Output.** Does user content reach a page only through React's escaping? Every `dangerouslySetInnerHTML` needs a
+  sanitizer and a reason.
+- **Outbound requests.** Does the feature fetch a URL a person supplied, such as a webhook target or an image link?
+  Then refuse private, loopback and link-local addresses after DNS resolution, to prevent server-side request forgery.
+- **Files.** Are type, size and count checked on the server, and is the stored name generated rather than taken from
+  the upload?
+- **Secrets.** Does any new secret reach the browser, a log line or an error message?
+
+## Test the isolation
+
+The most valuable security test in a multi-tenant product is that organizations cannot see each other. For each new
+feature, add an API test that:
+
+1. Creates two organizations, each with a member.
+2. Creates a record in organization A.
+3. As the member of B, with `X-Org-Id` set to B, reads, updates and deletes the record by its id.
+4. Expects `404` for each, and checks that the record is unchanged.
+
+Add a second test where the member of B sends `X-Org-Id` set to A, and expect `403`.
+
+## Scan the code
+
+- **Static analysis.** Run a static analyser in CI: for example CodeQL, which GitHub offers free for public
+  repositories, or Semgrep. Start with its default rules and fix or dismiss each finding with a reason.
+- **Secret scanning.** Turn on GitHub secret scanning and push protection, so a committed key is refused before it
+  reaches the remote.
+- **Penetration testing.** Before a production launch that holds personal or payment data, have someone outside the
+  team test it. Fix what they find, then ask them to check the fixes.
+
+## Rules
+
+- **A new route gets an isolation test** before it is merged.
+- **No security decision in the interface.** Hiding a button is not access control; the service layer decides.
+- **Fix by severity, with dates.** Agree how quickly each severity is fixed, and track findings like any other work.
+
+## Checklist
+
+- [ ] Each feature has been reviewed against the ASVS level you chose.
+- [ ] Each organization-scoped route has an isolation test.
+- [ ] URLs supplied by people are checked against private addresses before they are fetched.
+- [ ] Static analysis and secret scanning run on every pull request.
+- [ ] A penetration test is planned before a production launch with personal or payment data.

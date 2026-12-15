@@ -1,0 +1,31 @@
+---
+title: Security
+description: "What the Parbe template does for security today, and the guides for application security, dependencies, security headers, IP geolocation and rate limits."
+---
+
+Security is not one extension. It is a set of controls, and the template ships some of them. This section lists what
+is already in place, then gives one guide for each area you are likely to add.
+
+## What the template does today
+
+| Area | In the template | Guide |
+| --- | --- | --- |
+| Application security | Organization scoping on every query, roles from the membership, an audit row for every write, secrets from the environment only, and an access log that never records headers, cookies or query strings | [Application security](/docs/extensions/security/application/) |
+| Dependencies | Locked installs, Dependabot updates for npm, Cargo and GitHub Actions with a 14-day cooldown, and actions pinned by commit | [Dependencies](/docs/extensions/security/dependencies/) |
+| Security headers | Both Next.js apps send `X-Frame-Options`, a framing-only Content Security Policy, `X-Content-Type-Options`, `Referrer-Policy` and HSTS | [Security headers](/docs/extensions/security/headers/) |
+| IP geolocation | Not included | [IP geolocation](/docs/extensions/security/geolocation/) |
+| Rate limits | Better Auth limits sign-in and code requests, with counters in the database. The API limits each client on `/v1`, with counters in each process | [Rate limits](/docs/extensions/security/rate-limits/) |
+
+Sign-in itself, with verified email, one-time codes and sessions, is described in
+[Authentication](/docs/packages-authentication/).
+
+## Rules for every security change
+
+- **Fail closed.** When a check cannot run, such as a missing secret or an unreachable lookup, refuse the request
+  rather than allow it.
+- **Test the refusal.** Every control has a test that shows it saying no: the wrong organization, the missing role,
+  the request over the limit.
+- **Keep internal detail out of responses.** Return the error envelope with its code, and keep the reason in the server log.
+- **Treat addresses and locations as personal data.** IP addresses and the places derived from them are personal data
+  under GDPR, so they follow the same retention and access rules as other personal data.
+- **Write it down.** Record each control, and each exception to one, in `docs/architecture.md`.

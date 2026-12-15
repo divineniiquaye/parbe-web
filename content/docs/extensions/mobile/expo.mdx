@@ -1,0 +1,155 @@
+---
+title: Expo with Uniwind
+description: "Build the mobile app with Expo and React Native, style it with Uniwind's Tailwind class names, and sign in with Better Auth's Expo plugin."
+---
+
+This is the recommended stack. Read [Mobile apps](/docs/extensions/mobile/) first for what every stack shares: the
+folder, the API calls, the brand tokens and the rules.
+
+## The stack
+
+[Expo](https://docs.expo.dev/) is a framework for React Native apps. It brings an SDK of native modules, file-based
+routing with Expo Router, and hosted services for building (EAS Build), submitting to the stores (EAS Submit) and
+shipping JavaScript updates (EAS Update). The framework is MIT licensed; the hosted services have free and paid plans.
+
+[Uniwind](https://docs.uniwind.dev/) brings Tailwind CSS 4 to React Native. It compiles class names at build time, so
+core components such as `View` and `Text` take a `className`. The free version is MIT licensed, and needs React Native
+0.81 or newer and Expo SDK 54 or newer. Uniwind Pro is a paid version with extra features; this guide does not need it.
+
+## Create the app
+
+From the repository root:
+
+```sh
+bun create expo mobile
+```
+
+Commit the app, and add `mobile:start`, `mobile:typecheck`, `mobile:ios` and `mobile:android` tasks to `mise.toml`.
+Expo generates the `ios/` and `android/` projects when you build, so they need not be committed.
+
+## Add Uniwind
+
+```sh
+cd mobile
+bun add uniwind tailwindcss
+```
+
+Wrap the Metro configuration. `withUniwindConfig` must be the outermost wrapper:
+
+```js title="mobile/metro.config.js"
+const { getDefaultConfig } = require("expo/metro-config");
+const { withUniwindConfig } = require("uniwind/metro");
+
+const config = getDefaultConfig(__dirname);
+
+module.exports = withUniwindConfig(config, { cssEntryFile: "./global.css" });
+```
+
+Create the CSS entry at the app root, then copy the `@theme` tokens from `frontend/packages/brand/src/tokens.css`
+below the two imports:
+
+```css title="mobile/global.css"
+@import "tailwindcss";
+@import "uniwind";
+```
+
+Import it once, in the root layout:
+
+```tsx title="mobile/app/_layout.tsx"
+import "../global.css";
+```
+
+Then style with class names:
+
+```tsx
+import { Text, View } from "react-native";
+
+export default function Home() {
+  return (
+    <View className="flex-1 items-center justify-center bg-white dark:bg-black">
+      <Text className="text-lg font-semibold text-black dark:text-white">Field notes</Text>
+    </View>
+  );
+}
+```
+
+## Sign in with the Expo plugin
+
+Better Auth's Expo plugin keeps the session cookie in `expo-secure-store`, which uses the Keychain on iOS and the
+Keystore on Android.
+
+1. On the server, add the plugin to the auth options in `frontend/packages/auth/src/options.ts`, and trust the
+   app's URL scheme:
+
+   ```ts
+   import { expo } from "@better-auth/expo";
+
+   // inside the options
+   plugins: [expo(), /* the template's emailOTP and jwt plugins */],
+   trustedOrigins: [/* the template's origins */, "fieldnotes://"],
+   ```
+
+2. In the app, install the client and the secure store:
+
+   ```sh
+   bun add better-auth @better-auth/expo expo-secure-store
+   ```
+
+3. Create the auth client. It points at the admin app, which serves `/api/auth`, and uses the same one-time code
+   plugin as the admin app:
+
+   ```ts title="mobile/lib/auth-client.ts"
+   import { expoClient } from "@better-auth/expo/client";
+   import { emailOTPClient } from "better-auth/client/plugins";
+   import { createAuthClient } from "better-auth/react";
+   import * as SecureStore from "expo-secure-store";
+
+   export const authClient = createAuthClient({
+     baseURL: process.env.EXPO_PUBLIC_ADMIN_URL,
+     plugins: [
+       expoClient({ scheme: "fieldnotes", storagePrefix: "fieldnotes", storage: SecureStore }),
+       emailOTPClient(),
+     ],
+   });
+   ```
+
+4. To get an access token for the Rust API, send the stored cookie to `/api/auth/token`, and omit fetch's own
+   cookie handling:
+
+   ```ts
+   const cookie = await authClient.getCookie();
+   const response = await fetch(`${process.env.EXPO_PUBLIC_ADMIN_URL}/api/auth/token`, {
+     headers: { Cookie: cookie },
+     credentials: "omit",
+   });
+   const { token } = await response.json();
+   ```
+
+`EXPO_PUBLIC_` variables are built into the app, so they hold URLs only, never a secret.
+
+## Device features
+
+Expo's SDK covers what most apps need:
+
+- **Push notifications** with `expo-notifications`. Register the device token with a `/v1` route, scoped to the
+  person and the organization. See [notifications](/docs/extensions/notifications/).
+- **Camera and files** with `expo-camera`, `expo-image-picker` and `expo-document-picker`. Uploads follow the
+  [uploads guide](/docs/extensions/uploads/).
+- **Deep links** with Expo Router and the app's scheme, so a link in an email opens the right screen.
+
+## Release
+
+- **Builds.** EAS Build signs and builds both platforms in the cloud, so iOS builds do not need a Mac. Local builds
+  need Xcode for iOS and Android Studio's SDK for Android.
+- **Store submission.** EAS Submit uploads builds to App Store Connect and Google Play.
+- **Updates.** EAS Update ships JavaScript changes without a store review. An update can reach a person days after
+  the API changed, so keep `/v1` routes backward compatible.
+- **Signing keys** live in EAS or in the CI secret store, never in the repository.
+
+## Checklist
+
+- [ ] `withUniwindConfig` wraps the Metro configuration, and `global.css` holds the brand tokens.
+- [ ] The `expo()` plugin is in the auth options, and the app scheme is a trusted origin.
+- [ ] The session is stored with `expo-secure-store`, and sign-out deletes it.
+- [ ] Access tokens come from `/api/auth/token` and are kept in memory only.
+- [ ] No secret is in an `EXPO_PUBLIC_` variable.

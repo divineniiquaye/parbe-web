@@ -1,0 +1,61 @@
+---
+title: Analytics
+description: "How to measure a Parbe project: web analytics for the public site, product analytics for the signed-in app, and business metrics from your own database, with the privacy rules for each."
+---
+
+## What the template does today
+
+Nothing is measured. No analytics script, no event tracking and no dashboard. The access log records requests for
+operations, not for product questions; see [observability](/docs/extensions/observability-and-limits/).
+
+## Three kinds of analytics
+
+| Kind | Answers | Where it runs | Examples |
+| --- | --- | --- | --- |
+| Web analytics | How many people visit the public site, from where, and which pages convert | The web app | Vercel Web Analytics, Plausible, Umami |
+| Product analytics | What signed-in people do, which features they use, where they drop off | The admin app and its server | PostHog, Amplitude, Mixpanel |
+| Business metrics | Organizations, active members, usage per plan | Your own database | SQL views and a dashboard tool |
+
+Many products need the first and third early, and the second once there are enough people to learn from.
+
+## Web analytics
+
+Prefer a tool that sets no cookies and keeps no personal data, such as Plausible, Umami or Vercel Web Analytics. Load
+its script in the web app's `(site)` layout only, so it never runs on account pages. Check your consent rules for each
+country you serve: some tools can run without a consent banner in some jurisdictions, but that is a legal decision,
+not a technical one.
+
+## Product analytics
+
+- **Identify with opaque ids.** Send the user id and the organization id, never the email or the name. PostHog calls
+  an organization a group; use the organization id as the group key.
+- **Name events as facts**, in the past tense: `invitation_sent`, `report_exported`. Keep a list of events and their
+  properties in the repository, and review new ones like code.
+- **Send important events from the server.** Browser events can be blocked. For anything that counts, such as a
+  completed signup or a paid upgrade, send the event from the admin app's server after the write succeeds.
+- **Mask session replays.** If the tool records sessions, mask every input and any element that shows customer data.
+
+## Business metrics
+
+Questions about organizations and usage are best answered from your own data. Create read-only SQL views in a
+separate schema, give a reporting role access to those views only, and point a dashboard tool at them. The views
+aggregate across organizations, so only your own staff may read them.
+
+## Rules
+
+- **No personal data in events.** No emails, names, addresses or free text a person typed.
+- **Respect organization boundaries.** An analytics tool sees every organization. Never show one customer another's
+  numbers, and do not copy customer content into event properties.
+- **Allow the hosts.** Add the analytics host to the Content Security Policy's `script-src` and `connect-src`; see
+  [security headers](/docs/extensions/security/headers/).
+- **Have a processing agreement.** A hosted tool processes personal data for you, so sign its data processing
+  agreement and list it in the privacy notice.
+- **Honour opt-out.** A person can turn product analytics off, and the setting is respected on the server as well.
+
+## Checklist
+
+- [ ] Web analytics run on the public site only, with the consent decision recorded.
+- [ ] Product events use opaque user and organization ids, and a list of events lives in the repository.
+- [ ] Events that count are sent from the server.
+- [ ] Business metrics come from read-only views with a restricted role.
+- [ ] The privacy notice names each analytics tool.
