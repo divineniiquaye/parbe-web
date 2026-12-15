@@ -1,0 +1,36 @@
+---
+title: Database
+description: "The two schemas in PostgreSQL 17, the tables the migrations create, how migrations run, and the rules for changing the schema."
+---
+
+PostgreSQL 17 holds two schemas, and each has one owner. Keeping them apart is what lets the auth tooling and the Rust
+API evolve without touching each other's tables.
+
+## Schemas
+
+- **`public`** holds the Better Auth tables: users, sessions, accounts, verification codes and signing keys. The auth
+  tooling creates and migrates them. Rust never writes here.
+- **`app`** holds everything the Rust API owns. The migrations in `backend/crates/parbe/migrations` create it, and the
+  `migrate` binary applies them.
+
+## Tables in `app`
+
+| Migration | Tables | Notes |
+| --- | --- | --- |
+| `0001_init.sql` | enums and a timestamp trigger | `member_role` (owner, admin, member) and `invitation_status` (pending, accepted, revoked). |
+| `0002_identity_orgs.sql` | `users`, `organizations`, `members`, `invitations` | `users` mirrors Better Auth users by `auth_user_id`. One membership per user per organization. One pending invitation per organization and email, enforced by a partial unique index. Emails are stored in lowercase. |
+| `0003_audit_log.sql` | `audit_log` | One row per write, written in the same transaction as the write. |
+
+## Running migrations
+
+Startup never applies migrations. Locally, `mise run db:up` starts PostgreSQL 17 on 127.0.0.1:5433, and
+`mise run migrate:local` applies the Rust migrations and then the Better Auth tables.
+
+Two connection strings are used. `DATABASE_URL` is the pooled connection the API uses. `DATABASE_URL_UNPOOLED` is the
+direct connection the migrations use. Locally, both may have the same value. See [Environment variables](/docs/configuration/).
+
+## Changing the schema
+
+Migrations are append-only once they are committed. To change the schema, add a new numbered file. Every table that holds
+organization-scoped data carries an `org_id` column, with a foreign key to `app.organizations`. Record the change in the
+[architecture](/docs/architecture/) page when it adds a rule, a table or a convention.

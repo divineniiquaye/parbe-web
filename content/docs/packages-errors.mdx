@@ -1,0 +1,38 @@
+---
+title: Errors and responses
+description: "The shape of a successful response, the single error envelope, the status and code table, and how database errors are mapped."
+---
+
+Every API response has one of two shapes. A success returns the resource as JSON. A failure returns the same envelope
+every time, so a client handles errors in one place.
+
+## The envelope
+
+```json
+{ "error": { "code": "VALIDATION_ERROR", "message": "Some fields are invalid.", "details": { "fields": { "name": "..." } } } }
+```
+
+`details` carries the request id, and field errors appear under `details.fields`.
+
+## Codes
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 400 | `VALIDATION_ERROR` | Bad input. Field errors appear under `details.fields`. |
+| 401 | `UNAUTHENTICATED` | No valid token. |
+| 403 | `FORBIDDEN` | The caller's role cannot do this. |
+| 404 | `NOT_FOUND` | Not found, or it belongs to another organization. |
+| 409 | `CONFLICT` | Already exists, or already pending. |
+| 422 | `BUSINESS_RULE` | A named rule was broken, such as `last_owner`. |
+| 502 | `UPSTREAM_ERROR` | A dependency failed. |
+| 500 | `INTERNAL_ERROR` | Anything else. The message is generic, and the detail is logged on the server. |
+
+## Database errors
+
+Database errors map by SQLSTATE. A unique violation becomes `409`. A foreign key, not-null or check violation becomes
+`400`. A missing row becomes `404`. Anything else becomes a generic `500`.
+
+## Clients
+
+Switch on `error.code`, not on the English `message`. The messages are free to change, which also makes translation
+possible. See [Localization and flags](/docs/extensions/localization-and-flags/).

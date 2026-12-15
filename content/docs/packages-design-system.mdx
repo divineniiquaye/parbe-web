@@ -1,0 +1,37 @@
+---
+title: Design system
+description: "The design tokens in packages/brand, the shared components in packages/ui, the input schemas in packages/validation, and the visual rules they follow."
+---
+
+The two Next.js apps share one design system, and the rules for it live in the template's
+[design reference](https://github.com/divineniiquaye/parbe/blob/main/DESIGN.md).
+
+## Packages
+
+- **`packages/brand`** holds the design tokens for colour, type and spacing, as CSS variables, and the brand assets.
+- **`packages/ui`** holds the shared components. They read the tokens, so a restyle changes the tokens and not the
+  components.
+- **`packages/validation`** holds the input schemas, written with Zod. It also holds the list of API error codes that the
+  apps share with the [errors](/docs/packages-errors/) page.
+
+## Changing the look
+
+Change a token first, then the reference in the same change. Components should read colours, sizes and radii from the
+tokens. A component that hard-codes a value should be changed to read the token.
+
+Each text colour pair must meet WCAG AA contrast. The reference lists the pairs that were measured, and the pairs that
+fail and must not be used for text.
+
+## Accessibility
+
+The reference treats contrast, focus, target size and status as part of each component, not as a later pass. Colour is
+never the only signal of an error or a status.
+
+## Motion
+
+The reference sets the motion rules for the apps:
+
+- Easing is `ease-out-quart`, `cubic-bezier(0.25, 1, 0.5, 1)`.
+- Durations are 150 ms for hover, focus and colour changes, and 240 ms for larger movement such as dialogs.
+- Motion conveys state, and it is not used for decoration.
+- Reduced motion is respected. The components use Tailwind's `motion-reduce:` variant, and new animation must do the same.

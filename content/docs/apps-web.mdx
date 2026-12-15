@@ -1,0 +1,43 @@
+---
+title: Web app
+description: "The public site in frontend/apps/web: marketing pages, account pages for signed-in people, how it reaches the API, its headers and its settings."
+---
+
+The web app is the public site of the template. It serves the marketing and public pages, and the account pages for
+people who are signed in. It is one of the two Next.js apps. The other is the [admin app](/docs/apps-admin/).
+
+## What it does
+
+- Serves public pages that need no sign-in.
+- Serves account pages for a signed-in person.
+- Calls the Rust API from the server. It gets a short-lived access token from Better Auth and forwards the request, so
+  the browser never calls the API directly.
+
+## Layout
+
+The app follows the frontend split used across the template:
+
+- `app/` holds routes only: pages, layouts and route handlers. They import from features and hold no logic.
+- `features/<name>/` holds the logic for one feature. Its `index.ts` is the public surface.
+- Server actions return `{ ok: true, data }` or `{ ok: false, error }`, so a form handles a failure without an exception.
+
+## Security headers
+
+`next.config.ts` sets headers on every response: `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: strict-origin-when-cross-origin`, `Strict-Transport-Security`, and clickjacking protection through
+`X-Frame-Options: DENY` and a content security policy with `frame-ancestors`. The admin app sets the same frame protection.
+
+## Configuration
+
+`frontend/apps/web/.env.example` lists the settings the server side needs to reach Better Auth. They match the admin
+app's auth settings. `BETTER_AUTH_SECRET` and `AUTH_PROXY_TOKEN` must have the same values in both apps, and the two
+apps are redeployed together when either one changes. See [Environment variables](/docs/configuration/).
+
+## Run it locally
+
+```sh
+mise run dev:web    # http://localhost:3000
+```
+
+Run `mise run dev:api` alongside it, because the account pages call the API. The [quickstart](/docs/getting-started/)
+covers the first run.

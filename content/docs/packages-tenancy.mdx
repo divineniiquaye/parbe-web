@@ -1,0 +1,40 @@
+---
+title: Organizations and roles
+description: "The owner, admin and member roles, where a role comes from, the rules that keep an organization safe, and how every query stays inside one organization."
+---
+
+Every person works inside an organization. The template gives each organization three roles and a set of rules that
+keep the roles and the data in that organization.
+
+## Where a role comes from
+
+The role is read from the caller's membership in the organization named by `X-Org-Id`. It is never read from the
+access token. A person has at most one membership per organization, so each organization gives that person exactly one role.
+
+## Roles
+
+| Role | Can |
+| --- | --- |
+| owner | Everything in the organization: settings, roles, members and invitations. Grants the owner and admin roles. |
+| admin | Invites and removes members, and reads the team and the audit log. Invites members only, never owners or admins. |
+| member | Reads the organization and sees their own role. |
+
+## Rules in the service layer
+
+- An organization always has at least one owner. The last owner cannot step down or leave. The API answers with a `422`
+  business rule named `last_owner`.
+- Only owners grant the owner or admin roles, and an admin cannot change an owner.
+- Revoking an invitation and removing a member are scoped to the caller's organization. An id from another organization
+  answers `404`, not `403`, so ids from other organizations are not revealed.
+
+## Isolation
+
+Every organization-scoped row carries `org_id`, and every query in a feature's `repo` module filters by it, including
+reads. A missing filter in one place therefore cannot expose another organization's data. The integration tests include
+the authorization cases for each route.
+
+## Invitations
+
+Invitations match on a verified email address only. An unverified address sees no invitations and accepts none. One
+pending invitation can exist per organization and email address, enforced by a partial unique index in the database.
+The [admin app](/docs/apps-admin/) describes how a person joins.

@@ -1,0 +1,60 @@
+---
+title: API
+description: "The Rust resource server in backend/crates/api and backend/crates/parbe: how a request is verified, routed, logged and answered, and how a feature is laid out."
+---
+
+The API is a Rust resource server built with Axum, SQLx and PostgreSQL 17. It verifies access tokens, enforces roles
+and organization scope, and owns the `app` schema. The browser never calls it directly; the Next.js apps do.
+
+## Crates
+
+- `backend/crates/api` builds the router and its middleware, and runs the server.
+- `backend/crates/parbe` holds the features, the migrations and the audit code. Its `migrate` binary applies the
+  migrations.
+
+## Routes and health
+
+Routes live under `/v1`. `/health` reports the state of the service. The API starts without a database and reports
+`db: unavailable` until one is reachable, so authenticated routes fail until the configuration is complete.
+
+## Request flow
+
+From the outermost layer inwards:
+
+1. **Request id.** A caller's `X-Request-Id` is kept when it is a version 4 UUID. Any other value is replaced. The id is
+   echoed on every response and named in the `details` of an error.
+2. **Access log.** One line per request, with the id, method, route template, status, latency and organization.
+   Headers, cookies, query strings and the raw path are never logged.
+3. **Panic catch.** A panic becomes a generic `500`.
+4. **CORS**, from `API_CORS_ORIGINS`.
+
+For an authenticated route, the handler then verifies the token against the JWKS, checks the issuer and audience,
+maps the subject to a user, and reads the role from the membership. The [authentication](/docs/packages-authentication/)
+and [organizations and roles](/docs/packages-tenancy/) pages describe each step.
+
+## Layout of a feature
+
+A feature lives in `backend/crates/parbe/src/features/<name>/`:
+
+- `routes.rs` parses the request and calls the service. It holds no business logic.
+- `service.rs` takes an `Actor` (user, organization and role), checks authorization, and runs each write in one
+  transaction with one audit write.
+- `repo.rs` holds SQL only, and every statement filters by `org_id`.
+- `dto.rs` defines request and response shapes, in camelCase on the wire.
+- `error.rs` defines the feature's errors.
+
+The [errors](/docs/packages-errors/) page lists the envelope and the status codes.
+
+## Migrations
+
+Startup never applies migrations. `mise run migrate:local` applies them, and the [database](/docs/packages-database/)
+page explains the schema and the rules for changing it.
+
+## Run and test
+
+```sh
+mise run dev:api          # http://localhost:8080, with working local defaults
+mise run test:backend     # Rust tests against a local database; DATABASE_URL must point at loopback
+```
+
+Each behaviour has its own `#[sqlx::test]` integration test, and the tests include the authorization cases.

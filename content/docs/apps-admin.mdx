@@ -1,0 +1,42 @@
+---
+title: Admin app
+description: "The workspace in frontend/apps/admin: sign-in, sign-up and email verification, onboarding, the dashboard, the team, the audit log and settings."
+---
+
+The admin app is the workspace. It owns sign-in, sign-up and email verification through Better Auth. Its screens are
+onboarding, the dashboard, the team, the audit log and settings.
+
+## Sign-in and sign-up
+
+- Sign-up requires a verified email address. The account is not signed in until that address is verified.
+- A person signs in with a password or with an email one-time code. Password reset uses a one-time code as well.
+  The details are on the [authentication](/docs/packages-authentication/) page.
+
+## Team and invitations
+
+- An owner or admin invites a person by email address. The invitation is recorded, and the template does not send it.
+  Sending it is an extension point, described in [Email](/docs/extensions/email/).
+- A person with a verified, matching email address sees a count of their pending invitations. They join when they
+  complete onboarding. The rules for who may invite whom are on the [organizations and roles](/docs/packages-tenancy/) page.
+
+## Startup rules
+
+- `BETTER_AUTH_SECRET` must be 32 or more random bytes. The app refuses to start in production without it.
+- `APP_ENV` fails closed. Only `development`, `preview` and `production` are accepted, and any other value counts as
+  `production`.
+- When `APP_ENV` is exactly `development`, the app prints each one-time code to its console. Any other value prints
+  nothing, and sign-in fails closed when no mail sender is registered.
+
+## Layout
+
+The app follows the same split as the [web app](/docs/apps-web/): routes in `app/`, and each feature in
+`features/<name>/` with its `index.ts` as the public surface.
+
+## Demo data and local run
+
+`mise run seed:local` creates demo accounts and one demo organization. The password is defined in
+`frontend/apps/admin/scripts/seed-auth.ts`. Change it before any shared environment uses the seed.
+
+```sh
+mise run dev:admin    # http://localhost:3001
+```

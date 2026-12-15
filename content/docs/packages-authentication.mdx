@@ -1,0 +1,40 @@
+---
+title: Authentication
+description: "How the template signs people in with Better Auth, issues access tokens, and maps each token to a user in the Rust API."
+---
+
+Identity is shared between the Next.js apps and the Rust API. Better Auth, configured in `frontend/packages/auth`,
+signs people in and issues the tokens. The API verifies those tokens and decides what a person may do.
+
+## Signing in
+
+1. A person signs in through the [admin app](/docs/apps-admin/) with a password, or with an email one-time code.
+   Sign-up requires a verified email address, and the account is not signed in until that address is verified.
+   Better Auth checks passwords through its `emailAndPassword` option and checks one-time codes through its
+   `emailOTP` plugin.
+2. Better Auth issues an EdDSA-signed access token through its `jwt` plugin. The public keys are served from a JWKS
+   endpoint.
+3. The admin app asks Better Auth for a token and sends it to the API as a bearer token. It also sends an `X-Org-Id`
+   header that names the organization being acted on.
+4. The API verifies the signature against the JWKS, checks the issuer and audience, and maps the token's subject to an
+   `app.users` row. The row is updated from the token's name and email on each request.
+5. The API looks up the caller's membership in the named organization. **The role comes from the membership, never
+   from the token.** A token that claims `owner` is treated as whatever the membership says.
+
+A request with no valid token gets `401`. A caller who is not a member of the named organization gets `403`. A missing
+or malformed `X-Org-Id` gets `400`.
+
+## Tables
+
+Better Auth owns the `public` schema: users, sessions, accounts, verification codes and signing keys. Rust never writes
+there. The API's own `app.users` row is keyed by `auth_user_id`, so the two stay linked. See [Database](/docs/packages-database/).
+
+## Sending codes
+
+The auth layer refuses to send codes in production until a mail sender is registered. In development, codes are printed
+to the console instead. Wiring the sender is described in [Email](/docs/extensions/email/).
+
+## Rate limits
+
+Better Auth stores its rate-limit counters in the database, so the counters are shared across serverless instances.
+The options are in the auth configuration.
