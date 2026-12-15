@@ -280,8 +280,11 @@ export function PlanBuilder() {
   const buildOptions = buildFeatures();
 
   return (
-    <div className="grid gap-12 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
-      <nav aria-label="Planner steps">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)] lg:gap-12">
+      <nav aria-label="Planner steps" className="lg:sticky lg:top-28 lg:self-start">
+        <p className="mb-4 hidden text-caption text-obsidian lg:block">
+          Step {step + 1} of {STEPS.length}
+        </p>
         <ol className="flex flex-row flex-wrap gap-2 lg:flex-col">
           {STEPS.map((title, index) => (
             <li key={title}>
@@ -292,10 +295,16 @@ export function PlanBuilder() {
                 className={`flex min-h-11 w-full items-center gap-3 rounded-pill px-4 text-body-sm no-underline transition-colors duration-150 ${
                   index === step
                     ? "bg-aubergine text-paper-white"
-                    : "bg-ash text-obsidian hover:bg-bone"
+                    : "bg-bone text-obsidian hover:bg-ghost-lavender"
                 }`}
               >
-                <span className="text-caption">{index + 1}</span>
+                <span
+                  className={`inline-flex size-6 items-center justify-center rounded-pill text-caption ${
+                    index === step ? "bg-periwinkle text-obsidian" : "bg-paper-white text-aubergine"
+                  }`}
+                >
+                  {index + 1}
+                </span>
                 {title}
               </button>
             </li>
@@ -303,11 +312,7 @@ export function PlanBuilder() {
         </ol>
       </nav>
 
-      <div className="flex min-w-0 flex-col gap-12">
-        <p aria-live="polite" className="min-h-6 text-body-sm text-obsidian">
-          {announcement}
-        </p>
-
+      <div className="flex min-w-0 flex-col gap-12 rounded-card border border-ash bg-paper-white p-6 md:p-12">
         {step === 0 ? (
           <Section
             title="Basics"
@@ -518,6 +523,13 @@ export function PlanBuilder() {
           >
             Back
           </button>
+          {/* Status messages sit next to the action that caused them. The region stays mounted so it announces. */}
+          <p
+            aria-live="polite"
+            className="order-last w-full text-body-sm text-obsidian sm:order-none sm:w-auto sm:flex-1 sm:text-center"
+          >
+            {announcement}
+          </p>
           {step < STEPS.length - 1 ? (
             <button type="button" onClick={next} className={button.primary}>
               Next
