@@ -100,7 +100,7 @@ test("a folder reaches the links that take one, and a relative or network path i
   assert.ok(!open("claude-code", "ios", small, "/home/me/acme").url.includes("/home"));
 });
 
-test("OpenCode types the prompt in only when a folder is named, and has no phone app", () => {
+test("OpenCode Desktop types the prompt in only when a folder is named", () => {
   const withFolder = open("opencode", "macos", small, "/Users/me/acme");
   assert.match(withFolder.url, /^opencode:\/\/new-session\?directory=%2FUsers%2Fme%2Facme&prompt=/);
   assert.ok(withFolder.prefilled);
@@ -110,9 +110,23 @@ test("OpenCode types the prompt in only when a folder is named, and has no phone
   assert.ok(!without.prefilled);
   assert.ok(without.clipboard.endsWith(small));
 
-  for (const platform of ["ios", "android", "other"] as const) {
-    assert.equal(buildHandoff("opencode", { platform, markdown: small }).available, false);
+  assert.equal(buildHandoff("opencode", { platform: "other", markdown: small }).available, false);
+});
+
+test("OpenCode on a phone shares the whole plan to the app, with no length limit", () => {
+  for (const platform of ["ios", "android"] as const) {
+    const handoff = open("opencode", platform, large);
+    assert.ok(handoff.share?.includes(site.templateRepository));
+    assert.ok(handoff.share?.endsWith(large));
+    assert.equal(handoff.url, "opencode://new-session");
+    assert.equal(handoff.clipboard, handoff.share);
   }
+  assert.match(
+    open("opencode", "ios").fallback?.url ?? "",
+    /^https:\/\/apps\.apple\.com\/.*\/opencode\//,
+  );
+  assert.match(open("opencode", "android").fallback?.url ?? "", /id=ai\.opencode\.mobilecode$/);
+  assert.equal(open("opencode", "macos").share, undefined);
 });
 
 test("Codex opens the desktop app with the prompt, and the web elsewhere", () => {
@@ -122,21 +136,16 @@ test("Codex opens the desktop app with the prompt, and the web elsewhere", () =>
   assert.ok(!open("codex", "ios").prefilled);
 });
 
-test("Duet and Muse document no prompt link, so the whole prompt goes on the clipboard", () => {
+test("Duet documents no prompt link, so the whole prompt goes on the clipboard", () => {
   for (const platform of ALL_PLATFORMS) {
     const duet = open("claude-duet", platform);
     assert.equal(duet.url, "https://claude.ai/duet");
     assert.ok(!duet.prefilled);
     assert.ok(duet.clipboard.includes(site.templateRepository) && duet.clipboard.endsWith(small));
   }
-  assert.match(open("muse", "ios").url, /^https:\/\/apps\.apple\.com\//);
-  assert.match(open("muse", "android").url, /^https:\/\/play\.google\.com\//);
-  for (const platform of ["macos", "windows", "linux", "other"] as const) {
-    assert.equal(buildHandoff("muse", { platform, markdown: small }).available, false);
-  }
 });
 
-test("every target gives each platform a link or a reason, and phones never get a custom scheme", () => {
+test("every target gives each platform a link or a reason, and a phone's app link sits behind a share sheet", () => {
   for (const target of TARGET_IDS) {
     for (const platform of ALL_PLATFORMS) {
       const handoff = buildHandoff(target, { platform, markdown: large });
@@ -145,8 +154,8 @@ test("every target gives each platform a link or a reason, and phones never get 
         continue;
       }
       assert.ok(handoff.clipboard.length > 0 && handoff.next.length > 0);
-      if (platform === "ios" || platform === "android") {
-        assert.ok(!opensApp(handoff.url), `${target} on ${platform}: ${handoff.url}`);
+      if ((platform === "ios" || platform === "android") && opensApp(handoff.url)) {
+        assert.ok(handoff.share, `${target} on ${platform}: ${handoff.url}`);
       }
     }
   }

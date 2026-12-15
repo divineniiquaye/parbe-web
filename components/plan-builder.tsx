@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   type ChangeEvent,
+  type MouseEvent,
   type ReactNode,
   useId,
   useMemo,
@@ -281,6 +282,25 @@ function PlanHandoff({
     );
   };
 
+  // A share sheet needs the click that asked for it, so the page shares first and copies nothing.
+  // A browser without one follows the link instead.
+  const share = (event: MouseEvent<HTMLAnchorElement>, tool: string, text: string): boolean => {
+    if (typeof navigator.share !== "function") {
+      return false;
+    }
+    event.preventDefault();
+    navigator.share({ text }).then(
+      () => announce(`Plan shared. Send it in ${tool}.`),
+      (error: unknown) =>
+        announce(
+          error instanceof DOMException && error.name === "AbortError"
+            ? "Sharing cancelled."
+            : `Sharing failed. Use Copy Markdown, then paste the plan into ${tool}.`,
+        ),
+    );
+    return true;
+  };
+
   return (
     <div className="flex flex-col gap-6 rounded-card border border-ash p-6">
       <div className="flex flex-col gap-2">
@@ -328,7 +348,11 @@ function PlanHandoff({
             <li key={target} className="flex flex-col gap-2">
               <a
                 href={handoff.url}
-                onClick={() => send(name, handoff.clipboard, handoff.next, retry)}
+                onClick={(event) => {
+                  if (handoff.share === undefined || !share(event, name, handoff.share)) {
+                    send(name, handoff.clipboard, handoff.next, retry);
+                  }
+                }}
                 // A web page opens in a new tab so the plan stays here; an app link leaves the page as it is.
                 target={app ? undefined : "_blank"}
                 rel={app ? undefined : "noopener noreferrer"}

@@ -25,22 +25,25 @@ document leaves your device only when you download it or open it in one of the t
 
 ## Start building in a coding agent
 
-The Review step can hand the plan to Claude Code, Claude Duet, OpenCode, Muse or ChatGPT Codex. Each button
-copies the plan to the clipboard, then opens the tool. The page reads your device to choose the link: a phone
+The Review step can hand the plan to Claude Code, Claude Duet, OpenCode or ChatGPT Codex. Each button
+copies the plan to the clipboard, then opens the tool; OpenCode on a phone shares the plan instead. The page reads your device to choose the link: a phone
 gets the phone app, and a computer gets the desktop app for its operating system.
 
 | Tool | Phone | Mac, Windows and Linux |
 | --- | --- | --- |
 | Claude Code | The Claude app, with the prompt filled in. Without the app, claude.ai opens instead. | Claude Code in the terminal, with the prompt filled in. The link works after Claude Code has run once on the computer. A second link opens Claude Code on the web. |
 | Claude Duet | claude.ai/duet. Paste the plan. | claude.ai/duet. Paste the plan. |
-| OpenCode | No phone app. | OpenCode Desktop. Name a project folder to have the prompt filled in; otherwise paste the plan. |
-| Muse | The Muse page in the App Store or Google Play, where Open starts the app. Paste the plan. | No documented link. |
+| OpenCode | The share sheet: pick OpenCode, choose a project and send. The whole plan goes, however long. | OpenCode Desktop. Name a project folder to have the prompt filled in; otherwise paste the plan. |
 | ChatGPT Codex | chatgpt.com/codex. Paste the plan. | A new chat in the ChatGPT desktop app, with the prompt filled in. |
 
 A prompt that is filled in is not sent until you send it. A link holds only so much text: Claude Code takes
 5,000 characters, and the planner keeps the other links under 4,000. When the plan is longer, the prompt asks
-for the document and you paste it from the clipboard. Claude Duet and Muse document no way to fill in a
-prompt, so you paste the whole prompt yourself.
+for the document and you paste it from the clipboard. Claude Duet documents no way to fill in a prompt,
+so you paste the whole prompt yourself.
+
+The OpenCode phone apps take a prompt only from the share sheet, so on a phone the button opens it with the
+whole prompt. The phone app must be paired with a computer first, with `opencode pair`. A browser without a
+share sheet opens a new OpenCode session instead, with the prompt on the clipboard.
 
 The optional project folder applies on a computer. Claude Code and Codex open in it, and OpenCode fills in
 the prompt only when it has one.

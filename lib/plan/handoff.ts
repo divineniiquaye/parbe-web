@@ -5,8 +5,8 @@
 // the link opens the tool and the page puts the plan on the clipboard to paste.
 //   Claude Code: https://code.claude.com/docs/en/deep-links and https://code.claude.com/docs/en/mobile
 //   Claude Duet: https://support.claude.com/en/articles/17631495-get-started-with-claude-duet
-//   OpenCode: packages/desktop/.../deep_links/parse.rs in github.com/anomalyco/opencode
-//   Muse: https://ai.meta.com/muse/
+//   OpenCode: packages/desktop/.../deep_links/parse.rs in github.com/anomalyco/opencode, and the
+//     share extension and `opencode://` scheme in github.com/anomalyco/opencode-mobile
 //   Codex: https://learn.chatgpt.com/docs/reference/commands
 
 import { site } from "../site.ts";
@@ -16,7 +16,6 @@ export const TARGETS = {
   "claude-code": "Claude Code",
   "claude-duet": "Claude Duet",
   opencode: "OpenCode",
-  muse: "Muse",
   codex: "ChatGPT Codex",
 } as const;
 
@@ -44,6 +43,11 @@ export type Handoff =
       clipboard: string;
       /** What to do once the tool is open. */
       next: string;
+      /**
+       * Text for the system share sheet. Where the browser has one, the page shares this instead of
+       * following `url`, and the person picks the app; the link is for browsers without one.
+       */
+      share?: string;
       /** A second link for when the first opens nothing, such as an app that is not installed. */
       fallback?: Fallback;
     }
@@ -176,13 +180,36 @@ export function buildHandoff(
     }
 
     case "opencode": {
+      if (mobile) {
+        // The phone apps take a prompt only through the share sheet: `opencode://new-session` opens an
+        // empty draft. The share sheet carries the whole plan, so no length limit applies.
+        const prompt = handoffPrompt(markdown, Number.POSITIVE_INFINITY).text;
+        return {
+          available: true,
+          url: "opencode://new-session",
+          opens: "the share sheet. Pick OpenCode, choose a project and send",
+          prefilled: true,
+          share: prompt,
+          clipboard: prompt,
+          next: "If no share sheet opened, paste the prompt from the clipboard into the new session.",
+          fallback: {
+            label: "Get the OpenCode app",
+            url:
+              platform === "ios"
+                ? "https://apps.apple.com/us/app/opencode/id6788226734"
+                : "https://play.google.com/store/apps/details?id=ai.opencode.mobilecode",
+          },
+        };
+      }
       if (!desktop) {
         return {
           available: false,
-          reason: "OpenCode has no phone app. Open this page on a computer.",
+          reason:
+            "OpenCode has apps for macOS, Windows, Linux, iPhone and Android, but not for this device.",
         };
       }
-      // OpenCode types a link's prompt in only when the link also names a folder to open.
+      // OpenCode Desktop types a link's prompt in only when the link also names a folder to open.
+      const download = { label: "Get OpenCode Desktop", url: "https://opencode.ai/download" };
       if (dir) {
         const { prompt, clipboard, next } = withPrompt(markdown, UNDOCUMENTED_LIMIT);
         return {
@@ -192,7 +219,7 @@ export function buildHandoff(
           prefilled: true,
           clipboard,
           next,
-          fallback: { label: "Get OpenCode Desktop", url: "https://opencode.ai/docs" },
+          fallback: download,
         };
       }
       return {
@@ -201,34 +228,7 @@ export function buildHandoff(
         opens: "a new session in OpenCode Desktop",
         prefilled: false,
         ...pasteAll(markdown),
-        fallback: { label: "Get OpenCode Desktop", url: "https://opencode.ai/docs" },
-      };
-    }
-
-    case "muse": {
-      // Muse documents phone apps and a desktop app, but no web address and no link that opens them
-      // with a prompt. The store page opens the app when it is installed.
-      if (platform === "ios") {
-        return {
-          available: true,
-          url: "https://apps.apple.com/us/app/muse-from-meta/id6760173601",
-          opens: "Muse in the App Store, where Open starts the app",
-          prefilled: false,
-          ...pasteAll(markdown),
-        };
-      }
-      if (platform === "android") {
-        return {
-          available: true,
-          url: "https://play.google.com/store/apps/details?id=com.facebook.aura",
-          opens: "Muse in Google Play, where Open starts the app",
-          prefilled: false,
-          ...pasteAll(markdown),
-        };
-      }
-      return {
-        available: false,
-        reason: "Muse documents no link for computers. Open this page on your phone to start Muse.",
+        fallback: download,
       };
     }
 
