@@ -8,7 +8,11 @@ import { useEffect } from "react";
 // CSS already animates the reveal, and nothing when the reader asks for reduced motion.
 export function RevealFallback() {
   useEffect(() => {
-    if (typeof CSS === "undefined" || !CSS.supports("animation-timeline", "view()")) {
+    // CSS animates the reveal where scroll timelines exist; the fallback is only for the other browsers.
+    if (typeof CSS !== "undefined" && CSS.supports("animation-timeline", "view()")) {
+      return undefined;
+    }
+    if (typeof IntersectionObserver === "undefined") {
       return undefined;
     }
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
