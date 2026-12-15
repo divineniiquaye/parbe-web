@@ -22,7 +22,8 @@ this page orders the work. The [planner](/plan/) adds a short version of it to a
 
 The aim is to prove the riskiest part, sign-in on a device, before any screen depends on it.
 
-- Create the app with `bunx create-nitro-ui@latest` into `mobile/`, and commit `ios/` and `android/`.
+- Create the app with `bunx create-nitro-ui@0.6.1 mobile` from the repository root, and commit `ios/` and `android/`.
+  The folder must be empty, and its name becomes the app name, so it may hold only letters and digits.
 - Add Bun to `mise.toml`, and `mobile:start`, `mobile:typecheck`, `mobile:ios` and `mobile:android` tasks.
 - Enable Better Auth's `bearer` plugin in `frontend/packages/auth/src/options.ts`, with a test that a bearer session
   can fetch `/api/auth/token`.

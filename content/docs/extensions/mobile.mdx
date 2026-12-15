@@ -148,12 +148,10 @@ exception in `docs/architecture.md` when you add the app.
 ```ts title="mobile/src/api.ts (a sketch)"
 export async function apiFetch(path: string, orgId: string, init: RequestInit = {}) {
   const token = await accessToken(); // GET /api/auth/token with the stored bearer session, cached until it expires
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    credentials: "omit",
-    headers: { ...init.headers, Authorization: `Bearer ${token}`, "X-Org-Id": orgId },
-  });
-  return response;
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  headers.set("X-Org-Id", orgId);
+  return fetch(`${API_URL}${path}`, { ...init, credentials: "omit", headers });
 }
 ```
 
