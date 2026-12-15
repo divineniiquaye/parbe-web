@@ -246,6 +246,10 @@ function readPlatform(): Platform {
   });
 }
 
+function readCanShare(): boolean {
+  return typeof navigator.share === "function";
+}
+
 function PlanHandoff({
   markdown,
   blocked,
@@ -257,6 +261,7 @@ function PlanHandoff({
 }) {
   // The static export renders without a browser; the platform is read once the page runs.
   const platform = useSyncExternalStore(subscribeNever, readPlatform, () => null);
+  const canShare = useSyncExternalStore(subscribeNever, readCanShare, () => false);
   const [folder, setFolder] = useState("");
 
   if (platform === null) {
@@ -277,6 +282,19 @@ function PlanHandoff({
       () =>
         announce(
           `Opening ${tool}. The plan was not copied: select the preview and copy it.${retry}`,
+        ),
+    );
+  };
+
+  // A share sheet needs the click that asked for it, so the page shares first and copies nothing.
+  const share = (tool: string, text: string) => {
+    navigator.share({ text }).then(
+      () => announce(`Plan shared. Send it in ${tool}.`),
+      (error: unknown) =>
+        announce(
+          error instanceof DOMException && error.name === "AbortError"
+            ? "Sharing cancelled."
+            : `Sharing failed. Use Copy Markdown, then paste the plan into ${tool}.`,
         ),
     );
   };
@@ -305,7 +323,7 @@ function PlanHandoff({
       <ul className="grid gap-4 sm:grid-cols-2">
         {(Object.keys(TARGETS) as TargetId[]).map((target) => {
           const name = TARGETS[target];
-          const handoff = buildHandoff(target, { platform, markdown, folder });
+          const handoff = buildHandoff(target, { platform, markdown, folder, canShare });
           if (blocked || !handoff.available) {
             return (
               <li key={target} className="flex flex-col gap-2">
@@ -328,7 +346,14 @@ function PlanHandoff({
             <li key={target} className="flex flex-col gap-2">
               <a
                 href={handoff.url}
-                onClick={() => send(name, handoff.clipboard, handoff.next, retry)}
+                onClick={(event) => {
+                  if (handoff.share === undefined) {
+                    send(name, handoff.clipboard, handoff.next, retry);
+                    return;
+                  }
+                  event.preventDefault();
+                  share(name, handoff.share);
+                }}
                 // A web page opens in a new tab so the plan stays here; an app link leaves the page as it is.
                 target={app ? undefined : "_blank"}
                 rel={app ? undefined : "noopener noreferrer"}
