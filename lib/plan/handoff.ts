@@ -8,6 +8,7 @@
 //   OpenCode: packages/desktop/.../deep_links/parse.rs in github.com/anomalyco/opencode, and the
 //     share extension and `opencode://` scheme in github.com/anomalyco/opencode-mobile
 //   Codex: https://learn.chatgpt.com/docs/reference/commands
+//   T3 Code: docs/user/prompt-links.md in github.com/pingdotgg/t3code
 
 import { site } from "../site.ts";
 import { isMobile, type Platform } from "./platform.ts";
@@ -17,6 +18,7 @@ export const TARGETS = {
   "claude-duet": "Claude Duet",
   opencode: "OpenCode",
   codex: "ChatGPT Codex",
+  "t3-code": "T3 Code",
 } as const;
 
 export type TargetId = keyof typeof TARGETS;
@@ -59,6 +61,8 @@ export type Handoff =
 // smaller one that browsers and operating systems pass on without trouble.
 const CLAUDE_CODE_LIMIT = 5000;
 const UNDOCUMENTED_LIMIT = 4000;
+// T3 Code documents 8,000 characters for `prompt`, counted before the link is encoded.
+const T3_CODE_LIMIT = 8000;
 
 const INTRO =
   `Build this project from the Parbe template (${site.templateRepository}). ` +
@@ -268,6 +272,22 @@ export function buildHandoff(
           : "Codex on the web",
         prefilled: false,
         ...pasteAll(markdown),
+      };
+    }
+    case "t3-code": {
+      // The documented prompt link. app.t3.codes asks whether to open the desktop or mobile app, the
+      // browser or the download page, and the phone apps claim the link when they are installed.
+      const { prompt, clipboard, next } = withPrompt(markdown, T3_CODE_LIMIT);
+      return {
+        available: true,
+        url: `https://app.t3.codes/new?${query({ prompt })}`,
+        opens: mobile
+          ? "T3 Code in its app, if it is installed; otherwise the browser or the download page"
+          : "T3 Code, where you choose the desktop app, the browser or the download page",
+        prefilled: true,
+        clipboard,
+        next,
+        fallback: { label: "Get T3 Code", url: "https://t3.codes/download" },
       };
     }
   }
