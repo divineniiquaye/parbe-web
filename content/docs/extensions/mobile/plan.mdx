@@ -172,7 +172,7 @@ For every stack:
 - **Young dependencies.** NitroUI is at 0.x, and Exact has no versioned release. Pin versions or commits and keep
   upgrades in their own pull requests.
 - **Origin checks.** Better Auth checks origins on some requests, and a native app sends none. Phase 1 tests this first.
-- **Shared addresses.** The API rate limits per client address, and a mobile network can put many people behind one.
-  Watch the `429` rate after launch.
+- **Shared addresses.** A signed-in request counts against its person, so a shared address matters only for requests
+  without a token. Watch the `429` rate after launch.
 - **Two clients, one API.** A change to a `/v1` route now has two callers, one of which updates only through a store.
   Keep routes backward compatible, or version them.

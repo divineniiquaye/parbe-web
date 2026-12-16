@@ -26,9 +26,11 @@ in `backend/crates/parbe/src/rate_limit.rs`. `/health` is not limited.
 - **An organization.** A request for an organization, named in `X-Org-Id`, counts against that organization after the
   membership check, so only its members spend its allowance. `API_RATE_LIMIT_ORG_REQUESTS` sets it: 600 a minute by
   default.
-- The window is `API_RATE_LIMIT_WINDOW_SECONDS`, 60 by default. `0` turns a limit off.
+- `API_RATE_LIMIT_REQUESTS` and `API_RATE_LIMIT_ORG_REQUESTS` set the counts, and `0` in either turns that limit off.
+  The window is `API_RATE_LIMIT_WINDOW_SECONDS`, 60 by default; a window of `0` keeps the default.
 - A refused request gets `429` with the `RATE_LIMITED` error envelope and a `Retry-After` header in whole seconds.
-- Counters live in each process, and each limit tracks at most 10,000 keys.
+- Counters live in each process. People and client addresses share one table of up to 10,000 keys, and organizations
+  have their own table of the same size.
 
 ## The gaps
 

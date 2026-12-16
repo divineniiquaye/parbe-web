@@ -102,8 +102,9 @@ the brand fonts with the app, because `next/font` does not exist on mobile.
 - **Short-lived access tokens.** Keep the 15-minute lifetime, and never write an access token to disk.
 - **Sign-out revokes.** Sign-out revokes the session on the server and deletes the stored session.
 - **Log nothing sensitive.** No token, one-time code or `Authorization` header in a log or a crash report.
-- **Rate limits apply.** The API limits requests per client address, and a mobile network can put many people
-  behind one address. Handle `429` and respect `Retry-After`. See [rate limits](/docs/extensions/security/rate-limits/).
+- **Rate limits apply.** A signed-in request counts against its person. A request without a token counts against its
+  client address, and a mobile network can put many people behind one address. Handle `429` and respect
+  `Retry-After`. See [rate limits](/docs/extensions/security/rate-limits/).
 - **Pin versions.** Pin the framework and its styling package to exact versions, and upgrade them together.
 
 ## Checklist
