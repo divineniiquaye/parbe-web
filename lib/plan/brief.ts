@@ -23,13 +23,14 @@ export const BRIEF_PATH = "/plan/agent/";
 // Some apps and proxies cut long links short. This is our own bound, not a limit any platform documents.
 export const BRIEF_LINK_LIMIT = 8000;
 
-// Characters a reader cannot see but a model can. Line breaks are kept, and carriage returns are
-// normalised before this runs, so the set leaves out \n and \t.
-// Matching control characters is the point: they are what gets removed. The pattern is a string so the
-// formatter leaves its escapes alone; written as a literal, the invisible characters would not be readable.
+// Characters a reader cannot see that a model still reads: controls, zero-width spaces, invisible
+// operators, bidi overrides and isolates (which reorder what is shown), and tag characters. Joiners
+// (U+200C, U+200D) and direction marks (U+200E, U+200F, U+061C) stay, because they shape real text.
+// Line breaks are kept; carriage returns are normalised first. The pattern is a string so the
+// formatter leaves its escapes alone.
 const HIDDEN = new RegExp(
   // oxlint-disable-next-line no-control-regex
-  "[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u00AD\\u061C\\u180E\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u206F\\uFEFF\\u{E0000}-\\u{E007F}]",
+  "[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F-\\u009F\\u00AD\\u180E\\u200B\\u202A-\\u202E\\u2060-\\u206F\\uFEFF\\u{E0000}-\\u{E007F}]",
   "gu",
 );
 
@@ -133,16 +134,21 @@ const KNOWN_PARAMS = new Set(SPEC_LIST.map((spec) => spec.param));
 
 export type BriefRead = {
   plan: PlanInput;
-  /** Parameters the page did not use: unknown names, and values the planner does not offer. */
+  /** Parts of the address that were not used: `name` for an unknown parameter, `name=value` for a value the planner does not offer. */
   ignored: string[];
 };
 
-/** Reads a plan from a link's query string. Unknown or invalid values fall back to the planner's defaults and are reported. */
+/**
+ * Reads a plan from a link's query string. Unknown parameters and values the planner does not offer are
+ * dropped and reported; valid values in the same parameter are kept. A choice with no valid value takes the
+ * planner's default.
+ */
 export function planFromSearch(search: string): BriefRead {
   const params = new URLSearchParams(search);
   const ignored: string[] = [];
-  const reject = (param: string) => {
-    if (!ignored.includes(param)) ignored.push(param);
+  const reject = (param: string, value?: string) => {
+    const entry = value === undefined ? param : `${param}=${value}`;
+    if (!ignored.includes(entry)) ignored.push(entry);
   };
 
   for (const key of params.keys()) {
@@ -158,7 +164,7 @@ export function planFromSearch(search: string): BriefRead {
     const value = params.get(spec.param);
     if (value === null || value === "") return fallback;
     if (Object.hasOwn(spec.options, value)) return value as T;
-    reject(spec.param);
+    reject(spec.param, value);
     return fallback;
   };
 
@@ -167,7 +173,7 @@ export function planFromSearch(search: string): BriefRead {
     for (const value of (params.get(spec.param) ?? "").split(",").map((item) => item.trim())) {
       if (value === "") continue;
       if (!Object.hasOwn(spec.options, value)) {
-        reject(spec.param);
+        reject(spec.param, value);
       } else if (!chosen.includes(value as T)) {
         chosen.push(value as T);
       }
@@ -225,6 +231,14 @@ export function planToSearch(plan: PlanInput): string {
   one(SPECS.stage, plan.stage, EMPTY_PLAN.stage);
   text(SPECS.notes, plan.notes);
   return params.toString();
+}
+
+/**
+ * The plan as the link carries it, which is what the agent page reads back. Validate this, not the raw
+ * answers, so hidden characters cannot make a link pass a length check it then fails.
+ */
+export function normalizePlan(plan: PlanInput): PlanInput {
+  return planFromSearch(planToSearch(plan)).plan;
 }
 
 /** The address of the agent page for a plan. */

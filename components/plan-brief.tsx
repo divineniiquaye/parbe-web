@@ -56,8 +56,8 @@ export function BriefDocument() {
     <div className="flex flex-col gap-6">
       {read.ignored.length > 0 ? (
         <p className={hint}>
-          These parts of the address were not used, so the planner's defaults apply:{" "}
-          {read.ignored.join(", ")}.
+          These parts of the address were ignored: {read.ignored.join(", ")}. The rest was used. A
+          choice with no valid value is left at the planner's default.
         </p>
       ) : null}
       {result.issues.length > 0 ? (

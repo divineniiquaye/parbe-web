@@ -9,10 +9,11 @@ import {
   briefParameters,
   briefUrl,
   cleanText,
+  normalizePlan,
   planFromSearch,
   planToSearch,
 } from "./brief.ts";
-import { buildFeatures, EMPTY_PLAN, type PlanInput } from "./requirements.ts";
+import { buildFeatures, buildRequirements, EMPTY_PLAN, type PlanInput } from "./requirements.ts";
 
 const full: PlanInput = {
   projectName: "Acme Invoices",
@@ -60,7 +61,35 @@ test("an unknown value falls back to the default and is reported, once per param
   assert.equal(read.plan.productKind, EMPTY_PLAN.productKind);
   assert.deepEqual(read.plan.features, ["mobile"]);
   assert.equal(read.plan.signUp, "open");
-  assert.deepEqual(read.ignored.toSorted(), ["extra", "features", "kind"]);
+  assert.deepEqual(read.ignored.toSorted(), ["extra", "features=bogus", "kind=nonsense"]);
+});
+
+test("a list keeps its valid values and reports the one it dropped", () => {
+  const read = planFromSearch("compliance=gdpr,bogus");
+  assert.deepEqual(read.plan.compliance, ["gdpr"]);
+  assert.deepEqual(read.ignored, ["compliance=bogus"]);
+});
+
+test("joiners and direction marks that shape real text are kept", () => {
+  const technologist = "\u{1F469}\u200D\u{1F4BB}";
+  assert.equal(cleanText(technologist), technologist);
+  assert.equal(cleanText("\u0633\u200C\u0644"), "\u0633\u200C\u0644");
+  assert.equal(cleanText("a\u200Eb"), "a\u200Eb");
+});
+
+test("bidi overrides and zero-width spaces are removed", () => {
+  assert.equal(cleanText("a\u202Eb\u200Bc"), "abc");
+});
+
+test("the link is validated on the plan it carries, so hidden characters cannot pass a length check", () => {
+  const plan = {
+    ...EMPTY_PLAN,
+    projectName: "a\u200B",
+    summary: `${"x".repeat(19)}\u200B`,
+  };
+  assert.equal(buildRequirements(plan).issues.length, 0);
+  const carried = buildRequirements(normalizePlan(plan)).issues.map((issue) => issue.field);
+  assert.deepEqual(carried.toSorted(), ["projectName", "summary"]);
 });
 
 test("hidden characters are removed and line breaks are kept", () => {

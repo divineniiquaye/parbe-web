@@ -10,7 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { briefLinkIsLong, briefUrl } from "@/lib/plan/brief";
+import { briefLinkIsLong, briefUrl, normalizePlan } from "@/lib/plan/brief";
 import { buildHandoff, isLocalFolder, opensApp, type TargetId, TARGETS } from "@/lib/plan/handoff";
 import { detectPlatform, isMobile, type Platform } from "@/lib/plan/platform";
 import {
@@ -394,20 +394,25 @@ function PlanHandoff({
 
 function AgentLink({
   plan,
-  blocked,
+  issues,
   announce,
 }: {
   plan: PlanInput;
-  blocked: boolean;
+  issues: readonly { message: string }[];
   announce: (message: string) => void;
 }) {
-  // A link to a plan with missing answers would send an agent to a document with gaps, so the link waits
-  // for the required fields, as the handoff buttons do.
-  if (blocked) {
+  // A link to a plan with missing answers would send an agent to a document with gaps. The check runs on
+  // the plan the link carries, which can differ from the raw answers.
+  if (issues.length > 0) {
     return (
       <div className="flex flex-col gap-2 rounded-card border border-ash p-6">
         <h3 className="text-body text-aubergine">Give the plan to an agent</h3>
-        <p className={hint}>Fix the fields on the earlier steps first.</p>
+        <p className={hint}>The link needs these answers fixed first:</p>
+        <ul className="list-disc pl-5 text-body-sm text-obsidian">
+          {issues.map((issue) => (
+            <li key={issue.message}>{issue.message}</li>
+          ))}
+        </ul>
       </div>
     );
   }
@@ -459,6 +464,7 @@ export function PlanBuilder() {
   const [announcement, setAnnouncement] = useState("");
 
   const preview = useMemo(() => buildRequirements(plan), [plan]);
+  const linkIssues = useMemo(() => buildRequirements(normalizePlan(plan)).issues, [plan]);
   const issueFor = (field: "projectName" | "summary") =>
     attempted ? preview.issues.find((issue) => issue.field === field)?.message : undefined;
 
@@ -785,7 +791,7 @@ export function PlanBuilder() {
               blocked={preview.issues.length > 0}
               announce={setAnnouncement}
             />
-            <AgentLink plan={plan} blocked={preview.issues.length > 0} announce={setAnnouncement} />
+            <AgentLink plan={plan} issues={linkIssues} announce={setAnnouncement} />
           </Section>
         ) : null}
 
