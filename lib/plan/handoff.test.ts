@@ -11,7 +11,7 @@ import {
   TARGETS,
 } from "./handoff.ts";
 import type { Platform } from "./platform.ts";
-import { buildRequirements, EMPTY_PLAN, FEATURES } from "./requirements.ts";
+import { buildFeatures, buildRequirements, EMPTY_PLAN, FEATURES } from "./requirements.ts";
 
 const ALL_PLATFORMS: Platform[] = ["ios", "android", "macos", "windows", "linux", "other"];
 const TARGET_IDS = Object.keys(TARGETS) as TargetId[];
@@ -158,6 +158,38 @@ test("Duet documents no prompt link, so the whole prompt goes on the clipboard",
     assert.ok(!duet.prefilled);
     assert.ok(duet.clipboard.includes(site.templateRepository) && duet.clipboard.endsWith(small));
   }
+});
+
+test("T3 Code takes the plan in its prompt link up to 8,000 characters, then asks for a paste", () => {
+  // Eight features is a typical plan; every build feature is the longest one the planner writes.
+  const typical = buildRequirements(
+    {
+      ...EMPTY_PLAN,
+      projectName: "Acme",
+      summary: "A portal where suppliers send invoices.",
+      features: buildFeatures()
+        .slice(0, 8)
+        .map((feature) => feature.id),
+    },
+    { today: "2026-12-15" },
+  ).markdown;
+  assert.ok(handoffPrompt(typical, 8000).complete);
+  for (const platform of ALL_PLATFORMS) {
+    const handoff = open("t3-code", platform, typical);
+    assert.ok(handoff.url.startsWith("https://app.t3.codes/new?prompt="));
+    assert.equal(
+      new URL(handoff.url).searchParams.get("prompt"),
+      handoffPrompt(typical, 8000).text,
+    );
+    assert.ok(handoff.prefilled);
+    assert.equal(handoff.fallback?.url, "https://t3.codes/download");
+  }
+
+  assert.ok(!handoffPrompt(large, 8000).complete);
+  const full = open("t3-code", "macos", large);
+  const prompt = new URL(full.url).searchParams.get("prompt") ?? "";
+  assert.ok(!prompt.includes("Acme"));
+  assert.match(full.next, /Paste/);
 });
 
 test("every target gives each platform a link or a reason, and a phone gets only a scheme its app registers", () => {
