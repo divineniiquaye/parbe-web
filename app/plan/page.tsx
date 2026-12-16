@@ -21,7 +21,9 @@ export default function PlanPage() {
       <main id="main" className="-mt-[78px] md:-mt-[88px]">
         <header className="bg-bone">
           <div className="mx-auto flex max-w-[1200px] flex-col items-center gap-6 px-6 pb-20 pt-40 text-center md:px-8 md:pb-24 md:pt-48">
-            <span className={badge}>Runs in your browser · sent only to the tool you pick</span>
+            <span className={badge}>
+              Runs in your browser · sent only to a tool or link you open
+            </span>
             <h1
               aria-label="Plan your project before you build it."
               className="max-w-4xl text-[2.75rem] leading-[1.05] tracking-[-1.1px] text-aubergine md:text-heading-lg"
