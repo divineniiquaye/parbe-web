@@ -16,12 +16,12 @@ need, where it runs and which compliance rules apply. It then writes a Markdown 
    NitroUI or Exact.
 4. **Delivery**: compliance rules, where the project will run, and the scale you expect.
 5. **Review**: issues to fix, warnings, a preview of the document, buttons to download or copy it, and
-   buttons that start building it in a coding agent.
+   buttons that start building it in a coding agent, and a link an agent can open.
 
 ## Your answers stay in your browser
 
 The planner runs entirely in your browser. It does not save your answers or send them anywhere. The
-document leaves your device only when you download it or open it in one of the tools below.
+document leaves your device only when you download it, or open it in one of the tools or agent links below.
 
 ## Start building in a coding agent
 
@@ -48,6 +48,21 @@ share sheet opens a new OpenCode session instead, with the prompt on the clipboa
 
 The optional project folder applies on a computer. Claude Code and Codex open in it, and OpenCode fills in
 the prompt only when it has one.
+
+## Give the plan to an agent
+
+The Review step makes a link for an agent. The link holds the whole plan in its address, so you can paste it
+into a prompt with a request such as "build this with Parbe". The link opens `/plan/agent/`, which gives the
+agent the instructions: treat the answers as requirements, create the project from the Parbe template, keep
+the requirements document in the new repository, and build the items the document lists under "Requested
+beyond the template".
+
+The page writes the requirements document from the link in the browser. It also lists every parameter in the
+link, so an agent that only fetches the page can read the answers from the address itself.
+
+Nothing is stored on the site. Opening the link sends its contents to GitHub, which hosts the site, as an
+ordinary web request, so share the link only with tools you trust. Some apps cut long links short, and the
+planner warns when a link is long.
 
 ## What the document is
 

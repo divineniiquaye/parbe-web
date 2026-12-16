@@ -10,6 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { briefLinkIsLong, briefUrl, normalizePlan } from "@/lib/plan/brief";
 import { buildHandoff, isLocalFolder, opensApp, type TargetId, TARGETS } from "@/lib/plan/handoff";
 import { detectPlatform, isMobile, type Platform } from "@/lib/plan/platform";
 import {
@@ -391,6 +392,71 @@ function PlanHandoff({
   );
 }
 
+function AgentLink({
+  plan,
+  issues,
+  announce,
+}: {
+  plan: PlanInput;
+  issues: readonly { message: string }[];
+  announce: (message: string) => void;
+}) {
+  // A link to a plan with missing answers would send an agent to a document with gaps. The check runs on
+  // the plan the link carries, which can differ from the raw answers.
+  if (issues.length > 0) {
+    return (
+      <div className="flex flex-col gap-2 rounded-card border border-ash p-6">
+        <h3 className="text-body text-aubergine">Give the plan to an agent</h3>
+        <p className={hint}>The link needs these answers fixed first:</p>
+        <ul className="list-disc pl-5 text-body-sm text-obsidian">
+          {issues.map((issue) => (
+            <li key={issue.message}>{issue.message}</li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
+  const url = briefUrl(plan);
+  const copy = () => {
+    navigator.clipboard.writeText(url).then(
+      () => announce("Link copied. Paste it into your agent's prompt."),
+      () => announce("Copy failed. Select the link and copy it instead."),
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-4 rounded-card border border-ash p-6">
+      <div className="flex flex-col gap-2">
+        <h3 className="text-body text-aubergine">Give the plan to an agent</h3>
+        <p className={hint}>
+          Paste this link into your agent&apos;s prompt. The agent reads the answers from the link
+          and follows the instructions on the page it opens. Opening the link sends its contents to
+          GitHub, which hosts this site, so share it only with tools you trust.
+        </p>
+      </div>
+      <input
+        readOnly
+        value={url}
+        aria-label="Link for an agent"
+        onFocus={(event) => event.currentTarget.select()}
+        className={inputClass}
+      />
+      {briefLinkIsLong(url) ? (
+        <p className={hint}>
+          This link is long. Some apps cut long links short, so shorten the records, integrations or
+          notes.
+        </p>
+      ) : null}
+      <div>
+        <button type="button" onClick={copy} className={button.secondary}>
+          Copy the link
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function PlanBuilder() {
   const [plan, setPlan] = useState<PlanInput>(EMPTY_PLAN);
   const [step, setStep] = useState(0);
@@ -398,6 +464,7 @@ export function PlanBuilder() {
   const [announcement, setAnnouncement] = useState("");
 
   const preview = useMemo(() => buildRequirements(plan), [plan]);
+  const linkIssues = useMemo(() => buildRequirements(normalizePlan(plan)).issues, [plan]);
   const issueFor = (field: "projectName" | "summary") =>
     attempted ? preview.issues.find((issue) => issue.field === field)?.message : undefined;
 
@@ -677,7 +744,7 @@ export function PlanBuilder() {
         {step === 4 ? (
           <Section
             title="Review"
-            description="The document is written in your browser. Nothing you type is sent anywhere until you open it in a tool below."
+            description="The document is written in your browser. Nothing you type is sent anywhere until you open a tool or a link below."
           >
             {attempted && preview.issues.length > 0 ? (
               <div className="rounded-card border border-obsidian p-6">
@@ -724,6 +791,7 @@ export function PlanBuilder() {
               blocked={preview.issues.length > 0}
               announce={setAnnouncement}
             />
+            <AgentLink plan={plan} issues={linkIssues} announce={setAnnouncement} />
           </Section>
         ) : null}
 
