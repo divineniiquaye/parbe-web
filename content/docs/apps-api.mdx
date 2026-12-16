@@ -27,9 +27,11 @@ From the outermost layer inwards:
    Headers, cookies, query strings and the raw path are never logged.
 3. **Panic catch.** A panic becomes a generic `500`.
 4. **CORS**, from `API_CORS_ORIGINS`.
-5. **Rate limit**, on `/v1` only. Each client may make `API_RATE_LIMIT_REQUESTS` requests (120 by default) in a
-   window of `API_RATE_LIMIT_WINDOW_SECONDS` (60 by default). Over the limit, the response is `429 RATE_LIMITED`
-   with `Retry-After`. `/health` is not limited. See [rate limits](/docs/extensions/security/rate-limits/).
+5. **Rate limit**, on `/v1` only. A request whose bearer token verifies counts against its person, and any other request
+   counts against its client address. Each may make `API_RATE_LIMIT_REQUESTS` requests (120 by default) in a window of
+   `API_RATE_LIMIT_WINDOW_SECONDS` (60 by default). An organization has its own limit, `API_RATE_LIMIT_ORG_REQUESTS`
+   (600 by default), counted after the membership check. Over a limit, the response is `429 RATE_LIMITED` with
+   `Retry-After`. `/health` is not limited. See [rate limits](/docs/extensions/security/rate-limits/).
 
 For an authenticated route, the handler then verifies the token against the JWKS, checks the issuer and audience,
 maps the subject to a user, and reads the role from the membership. The [authentication](/docs/packages-authentication/)

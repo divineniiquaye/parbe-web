@@ -14,7 +14,7 @@ description: "What the Parbe template logs and limits today, what is missing for
 - **Panic handling.** A panic becomes a generic `500`, and the detail stays on the server.
 - **Health.** `/health` reports whether the database is reachable.
 - **Rate limits.** Better Auth limits its sign-in, code and password endpoints, with counters in the database. The API
-  limits each client on `/v1`, with counters in each process. [Rate limits](/docs/extensions/security/rate-limits/)
+  limits each person, client address and organization on `/v1`, with counters in each process. [Rate limits](/docs/extensions/security/rate-limits/)
   describes both, and their gaps.
 
 ## What is missing
@@ -22,8 +22,8 @@ description: "What the Parbe template logs and limits today, what is missing for
 - **Metrics.** No request counters, latency histograms or queue depth.
 - **Exported traces.** Spans stay in the process logs. Nothing sends them to a tracing backend.
 - **Error tracking.** Nothing groups exceptions or alerts on a new error.
-- **Shared rate limits.** The API counts requests in each process and keys them on the caller's address, which is the
-  admin app's server for every browser request. See [rate limits](/docs/extensions/security/rate-limits/).
+- **Shared rate limits.** The API counts requests in each process, so N instances allow N times each limit. See
+  [rate limits](/docs/extensions/security/rate-limits/).
 - **Quotas.** No plan or usage limit exists to enforce.
 - **Alerts and dashboards.** Nothing pages a person when the error rate rises.
 
@@ -32,8 +32,8 @@ description: "What the Parbe template logs and limits today, what is missing for
 - **OpenTelemetry.** The `tracing` ecosystem bridges to OpenTelemetry, so spans and metrics can leave the process over OTLP to a
   collector or to a vendor. Choose one exporter, and make its endpoint and headers environment variables.
 - **Error tracking.** A hosted error tracker groups exceptions and alerts on new ones. Check that it can scrub request bodies and headers before it sends anything.
-- **Rate limits.** Key the API limit on the person and the organization, and share the counters between instances, as
-  [rate limits](/docs/extensions/security/rate-limits/) describes.
+- **Rate limits.** Share the API's counters between instances, as [rate limits](/docs/extensions/security/rate-limits/)
+  describes.
 - **Quotas.** Store each organization's limits in the database, check them in the service layer, and return `422` with a named rule when a quota is reached.
 
 ## Rules
