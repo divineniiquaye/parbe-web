@@ -14,7 +14,7 @@ is already in place, then gives one guide for each area you are likely to add.
 | Dependencies | Locked installs, Dependabot updates for npm, Cargo and GitHub Actions with a 14-day cooldown, and actions pinned by commit | [Dependencies](/docs/extensions/security/dependencies/) |
 | Security headers | Both Next.js apps send `X-Frame-Options`, a framing-only Content Security Policy, `X-Content-Type-Options`, `Referrer-Policy` and HSTS | [Security headers](/docs/extensions/security/headers/) |
 | IP geolocation | Not included | [IP geolocation](/docs/extensions/security/geolocation/) |
-| Rate limits | Better Auth limits sign-in and code requests, with counters in the database. The API limits each client on `/v1`, with counters in each process | [Rate limits](/docs/extensions/security/rate-limits/) |
+| Rate limits | Better Auth limits sign-in and code requests, with counters in the database. The API limits each person, client address and organization on `/v1`, with counters in each process | [Rate limits](/docs/extensions/security/rate-limits/) |
 
 Sign-in itself, with verified email, one-time codes and sessions, is described in
 [Authentication](/docs/packages-authentication/).

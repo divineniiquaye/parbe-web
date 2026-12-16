@@ -96,10 +96,12 @@ outermost to innermost:
    organization. Headers, cookies, query strings and the raw path are never logged.
 3. **Panic catch**: a panic becomes a generic `500`.
 4. **CORS**, from `API_CORS_ORIGINS`.
-5. **Rate limit**, on `/v1` only: a sliding window per client, from `API_RATE_LIMIT_REQUESTS` and
-   `API_RATE_LIMIT_WINDOW_SECONDS`. The client is the peer address, or the first `X-Forwarded-For` address when
-   `API_TRUST_PROXY=1`. A refused request gets `429 RATE_LIMITED` with a `Retry-After` header. The counters are
-   per instance; Better Auth keeps its own sign-in limits in the database.
+5. **Rate limit**, on `/v1` only: a sliding window. A request whose bearer token verifies counts against its person, and
+   its address does not count. Any other request counts against its client: the peer address, or the first
+   `X-Forwarded-For` address when `API_TRUST_PROXY=1`. The limits come from `API_RATE_LIMIT_REQUESTS` and
+   `API_RATE_LIMIT_WINDOW_SECONDS`. An organization has its own limit, from `API_RATE_LIMIT_ORG_REQUESTS`, counted in the
+   `Actor` extractor after the membership check. A refused request gets `429 RATE_LIMITED` with a `Retry-After` header.
+   The counters are per instance; Better Auth keeps its own sign-in limits in the database.
 
 A feature lives in `backend/crates/parbe/src/features/<name>/`:
 

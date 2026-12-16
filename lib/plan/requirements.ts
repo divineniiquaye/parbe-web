@@ -276,9 +276,9 @@ export const FEATURES: readonly Feature[] = [
   },
   {
     id: "rate-limits",
-    label: "Per-person rate limits and quotas",
+    label: "Quotas and shared rate-limit counters",
     coverage: "build",
-    note: "Sign-in is limited, and the API limits each client address on /v1, counted per instance.",
+    note: "Sign-in is limited, and the API limits each person, client address and organization on /v1, counted per instance.",
     guide: "/docs/extensions/security/rate-limits/",
     group: "security",
   },
